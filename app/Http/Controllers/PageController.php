@@ -21,7 +21,7 @@ class PageController extends Controller
             // Fetch pages from API
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/editor/pages', [
                 'entity_id' => $entityId,
             ]);
@@ -42,7 +42,7 @@ class PageController extends Controller
             // Fetch categories for filter dropdown and category-aware sorting
             $categoriesResponse = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/categories', [
                 'entity_id' => $entityId,
             ]);
@@ -125,7 +125,7 @@ class PageController extends Controller
         // Fetch categories and subcategories
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/categories', [
             'entity_id' => $entityId,
         ]);
@@ -170,7 +170,7 @@ class PageController extends Controller
 
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->post(config('web-api.api_base_url') . '/editor/pages', array_merge($validated, [
             'entity_id' => $entityId,
         ]));
@@ -195,7 +195,7 @@ class PageController extends Controller
         // Fetch the page
         $pagesResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/editor/pages', [
             'entity_id' => $entityId,
         ]);
@@ -216,7 +216,7 @@ class PageController extends Controller
         // Fetch categories
         $categoriesResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/categories', [
             'entity_id' => $entityId,
         ]);
@@ -237,7 +237,7 @@ class PageController extends Controller
 
         $pagesResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/editor/pages', [
             'entity_id' => $entityId,
         ]);
@@ -284,7 +284,7 @@ class PageController extends Controller
 
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->put(config('web-api.api_base_url') . '/editor/pages/' . $id, $validated);
 
         if ($response->successful()) {
@@ -323,7 +323,7 @@ class PageController extends Controller
     {
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->delete(config('web-api.api_base_url') . '/editor/pages/' . $id);
 
         if ($response->successful()) {
@@ -350,7 +350,7 @@ class PageController extends Controller
         try {
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/editor/media/items', [
                 'fetch_all' => 1,
                 'media_type' => 'image',

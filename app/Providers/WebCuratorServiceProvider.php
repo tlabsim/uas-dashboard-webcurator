@@ -26,11 +26,6 @@ class WebCuratorServiceProvider extends ServiceProvider implements DashboardModu
         return 'Web Curator';
     }
 
-    public function roleNames(): array
-    {
-        return config('web_curator.role_names', ['Web Curator']);
-    }
-
     public function routePrefix(): string
     {
         return 'web-curator';
@@ -53,7 +48,7 @@ class WebCuratorServiceProvider extends ServiceProvider implements DashboardModu
 
     public function middleware(): array
     {
-        return ['web', 'ims.logged_in_and_role_selected:' . implode(',', $this->roleNames())];
+        return ['web', 'ims.logged_in_and_role_selected:' . $this->id()];
     }
 
     public function navigation(): array
@@ -190,7 +185,7 @@ class WebCuratorServiceProvider extends ServiceProvider implements DashboardModu
 
             $view->with(
                 'webCuratorEntityCapabilities',
-                app(EntityCapabilityResolver::class)->resolve($entityId ?: null, $request->cookie('ims_access_token'))
+                app(EntityCapabilityResolver::class)->resolve($entityId ?: null, \App\Support\DashboardSso::token($request))
             );
         });
     }

@@ -24,7 +24,7 @@ class MenuController extends Controller
             $requestUrl = config('web-api.api_base_url') . '/categories';
             $response = \Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get($requestUrl, [
                 'entity_id' => $entityId,
             ]);
@@ -80,7 +80,7 @@ class MenuController extends Controller
             $pagesRequestUrl = config('web-api.api_base_url') . '/editor/pages';
             $pagesResponse = \Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get($pagesRequestUrl, [
                 'entity_id' => $entityId,
             ]);
@@ -136,7 +136,7 @@ class MenuController extends Controller
             $postUrl = config('web-api.api_base_url') . '/categories-all';
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])
                 ->post($postUrl, [
                     'entity_id' => $entityId,

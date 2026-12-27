@@ -15,7 +15,7 @@ trait InteractsWithWebApi
     {
         return Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])
             ->connectTimeout(3)
             ->timeout((int) config('web-api.timeout', 10))

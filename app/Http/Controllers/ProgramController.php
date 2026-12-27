@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use UasDashboard\WebCurator\Concerns\InteractsWithWebApi;
+use UasDashboard\WebCurator\Support\ContentPreviewSignature;
 
 class ProgramController extends Controller
 {
@@ -101,6 +102,8 @@ class ProgramController extends Controller
         abort_unless($programExists, 404, 'Program not found for this entity.');
 
         $validated = $request->validate([
+            'presentation_json' => 'required|json',
+            'faqs_json' => 'required|json',
             'slug' => 'nullable|string|max:180|alpha_dash',
             'display_title' => 'nullable|string|max:255',
             'subtitle' => 'nullable|string|max:255',
@@ -139,6 +142,9 @@ class ProgramController extends Controller
 
         unset($validated['custom_section_titles'], $validated['custom_section_contents']);
         $validated['custom_sections'] = $customSections;
+        $validated['presentation'] = json_decode($validated['presentation_json'], true);
+        $validated['faqs'] = json_decode($validated['faqs_json'], true);
+        unset($validated['presentation_json'], $validated['faqs_json']);
 
         $response = $this->webApiClient($request)
             ->put($this->webApiUrl("editor/program-profiles/{$programId}"), $validated);
@@ -150,6 +156,23 @@ class ProgramController extends Controller
 
         return redirect()->route('dashboard.web_curator.programs.edit', $programId)
             ->with('success', 'Program website profile updated successfully.');
+    }
+
+    public function preview(Request $request, int $programId)
+    {
+        $entityId = $this->currentEntityScope($request);
+        abort_unless($entityId, 403, 'No entity scope set for this role.');
+        $profile = $this->webApiClient($request)->get($this->webApiUrl("editor/program-profiles/{$programId}"));
+        abort_unless($profile->successful() && $profile->json('data.id'), 404, 'Save the program before previewing.');
+        $entity = $this->webApiClient($request)->get($this->webApiUrl('entity/profile'), ['entity_id' => $entityId]);
+        abort_unless($entity->successful() && $entity->json('data.slug'), 502, 'Unable to resolve the entity website.');
+        $slug = (string) $entity->json('data.slug');
+        $expires = now()->addMinutes(max(1, (int) config('web_curator.content_preview.ttl_minutes', 15)))->timestamp;
+        $signature = ContentPreviewSignature::make('program:' . $slug, $programId, $expires);
+
+        return redirect()->away(rtrim((string) config('web_curator.entity_web_base_url'), '/')
+            . '/' . rawurlencode($slug) . '/programs/' . $programId . '/preview?'
+            . http_build_query(['expires' => $expires, 'signature' => $signature]));
     }
 
     public function destroy(Request $request, int $programId)
@@ -185,7 +208,7 @@ class ProgramController extends Controller
     private function imsClient(Request $request): PendingRequest
     {
         return Http::acceptJson()
-            ->withToken((string) $request->cookie('ims_access_token'))
+            ->withToken((string) \App\Support\DashboardSso::token($request))
             ->connectTimeout(3)
             ->timeout(10)
             ->retry(2, 150, fn (\Throwable $exception) => $exception instanceof ConnectionException);
@@ -214,6 +237,13 @@ class ProgramController extends Controller
             'contact_email' => '',
             'contact_phone' => '',
             'custom_sections' => [],
+            'presentation' => [
+                'hero_layout' => 'split',
+                'content_layout' => 'tabs',
+                'show_navigation' => true,
+                'section_order' => ['overview', 'learning_outcomes', 'admission_requirements', 'curriculum', 'career_opportunities', 'fees_and_funding'],
+            ],
+            'faqs' => [],
             'status' => 'Draft',
             'is_visible' => true,
             'is_featured' => false,

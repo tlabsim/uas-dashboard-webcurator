@@ -4,20 +4,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | IMS Roles
-    |--------------------------------------------------------------------------
-    |
-    | A dashboard module may serve multiple IMS roles. Each listed role will
-    | redirect into this dashboard, but a single role must belong to only one
-    | dashboard module across the host.
-    |
-    */
-    'role_names' => [
-        'Web Curator',
-    ],
 
-    /*
-    |--------------------------------------------------------------------------
     | Asset Mode
     |--------------------------------------------------------------------------
     |

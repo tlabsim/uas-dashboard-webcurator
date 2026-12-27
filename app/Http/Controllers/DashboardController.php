@@ -48,7 +48,7 @@ class DashboardController extends Controller
         try {
             $headers = [
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ];
 
             // Get entity profile

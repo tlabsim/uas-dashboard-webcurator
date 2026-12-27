@@ -20,7 +20,7 @@ class SnippetController extends Controller
         try {
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/editor/snippets', [
                 'entity_id' => $entityId,
             ]);
@@ -116,7 +116,7 @@ class SnippetController extends Controller
 
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->post(config('web-api.api_base_url') . '/editor/snippets', array_merge($validated, [
             'entity_id' => $entityId,
         ]));
@@ -140,7 +140,7 @@ class SnippetController extends Controller
 
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/editor/snippets', [
             'entity_id' => $entityId,
         ]);
@@ -175,7 +175,7 @@ class SnippetController extends Controller
 
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->put(config('web-api.api_base_url') . '/editor/snippets/' . $id, $validated);
 
         if ($response->successful()) {
@@ -204,7 +204,7 @@ class SnippetController extends Controller
     {
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->delete(config('web-api.api_base_url') . '/editor/snippets/' . $id);
 
         if ($response->successful()) {

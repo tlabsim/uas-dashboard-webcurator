@@ -60,7 +60,7 @@ class PostController extends Controller
             // Fetch posts from API with filters
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/editor/posts', $queryParams);
 
             if (!$response->successful()) {
@@ -85,7 +85,7 @@ class PostController extends Controller
             // Fetch categories for filter dropdown
             $categoriesResponse = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/post-categories', [
                 'is_active' => 1,
             ]);
@@ -122,7 +122,7 @@ class PostController extends Controller
         // Fetch active post categories from API
         $categoriesResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/post-categories', [
             'is_active' => 1,
         ]);
@@ -140,12 +140,36 @@ class PostController extends Controller
         return view('web_curator::posts.create', compact('entities', 'categories', 'commonTagsByCategory'));
     }
 
+    public function publish(Request $request, int $id)
+    {
+        $token = \App\Support\DashboardSso::token($request);
+        abort_unless($token, 401);
+        $scope = $request->attributes->get('current_role_scope');
+        abort_unless($scope, 403);
+
+        try {
+            $result = Http::acceptJson()->withToken($token)->withoutRedirecting()->timeout(15)
+                ->post(config('web-api.api_base_url') . "/editor/posts/{$id}/update-status", [
+                    'post_status' => 'Published',
+                    'owner_entity_id' => $scope,
+                ]);
+        } catch (\Illuminate\Http\Client\ConnectionException) {
+            return response()->json(['message' => 'Web API unavailable.'], 503);
+        }
+
+        if (!$result->successful() || $result->json('status') !== 'success') {
+            return response()->json(['message' => 'Unable to publish this post.'], $result->clientError() ? $result->status() : 502);
+        }
+
+        return response()->json(['status' => 'success']);
+    }
+
     public function preview(Request $request, $id)
     {
         $entityId = $request->attributes->get('current_role_scope');
         $headers = [
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ];
 
         $response = Http::withHeaders($headers)
@@ -185,7 +209,7 @@ class PostController extends Controller
         // Fetch categories and entities for validation error handling
         $categoriesResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/post-categories', [
             'is_active' => 1,
         ]);
@@ -287,7 +311,7 @@ class PostController extends Controller
         // Fetch categories again for the form - convert to array
         $categoriesResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/post-categories', [
             'is_active' => 1,
         ]);
@@ -311,7 +335,7 @@ class PostController extends Controller
         try {
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/editor/posts', [
                 'entity_id' => $entityId,
                 'per_page' => 100,
@@ -456,7 +480,7 @@ class PostController extends Controller
         // Fetch the post
         $postResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/editor/posts/' . $id);
 
         if (!$postResponse->successful()) {
@@ -495,7 +519,7 @@ class PostController extends Controller
         // Fetch active post categories from API
         $categoriesResponse = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->get(config('web-api.api_base_url') . '/post-categories', [
             'is_active' => 1,
         ]);
@@ -640,7 +664,7 @@ class PostController extends Controller
     {
         $response = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->delete(config('web-api.api_base_url') . '/editor/posts/' . $id);
 
         if ($response->successful()) {
@@ -904,7 +928,7 @@ class PostController extends Controller
     {
         return Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ]);
     }
 
@@ -932,7 +956,7 @@ class PostController extends Controller
     {
         $client = Http::withHeaders([
             'Accept' => 'application/json',
-            'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+            'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
         ])->asMultipart();
 
         foreach ((array) $request->file('attachments', []) as $file) {
@@ -1135,7 +1159,7 @@ class PostController extends Controller
         try {
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/editor/media/items', [
                 'fetch_all' => 1,
                 'media_type' => 'image',

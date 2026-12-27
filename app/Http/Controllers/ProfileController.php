@@ -20,7 +20,7 @@ class ProfileController extends Controller
             // Fetch entity profile from API
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('web-api.api_base_url') . '/entity/profile', [
                 'entity_id' => $entityId,
             ]);
@@ -97,7 +97,7 @@ class ProfileController extends Controller
 
             $response = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->put(config('web-api.api_base_url') . '/entity/profile', $payload);
 
             \Log::info('Web API Response', [
@@ -145,7 +145,7 @@ class ProfileController extends Controller
             // Search for personnel in IMS using the current API contract
             $searchResponse = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('ims.api_base_url') . '/personnels', [
                 'search' => $searchQuery,
                 'include' => 'designation',
@@ -206,7 +206,7 @@ class ProfileController extends Controller
             // Fetch personnel's active roles from IMS
             $rolesResponse = Http::withHeaders([
                 'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . $request->cookie('ims_access_token'),
+                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get(config('ims.api_base_url') . '/personnels/' . $personnelId . '/roles');
 
             if (!$rolesResponse->successful()) {

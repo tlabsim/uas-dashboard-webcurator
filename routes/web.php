@@ -15,7 +15,7 @@ use UasDashboard\WebCurator\Http\Controllers\ProgramController;
 
 Route::middleware([
         'web',
-        'ims.logged_in_and_role_selected:' . implode(',', config('web_curator.role_names', ['Web Curator'])),
+        'ims.logged_in_and_role_selected:web_curator',
     ])
     ->prefix('web-curator')
     ->as('dashboard.web_curator.')
@@ -40,6 +40,7 @@ Route::middleware([
         Route::post('/posts/tagged/{tagId}/toggle-featured', [PostController::class, 'toggleTaggedFeatured'])->name('posts.tagged.toggle-featured');
         Route::get('/posts/create', [PostController::class, 'create'])->name('posts.create');
         Route::post('/posts', [PostController::class, 'store'])->name('posts.store');
+        Route::post('/posts/{id}/publish', [PostController::class, 'publish'])->whereNumber('id')->name('posts.publish');
         Route::get('/posts/{id}/preview', [PostController::class, 'preview'])->name('posts.preview');
         Route::get('/posts/{id}/edit', [PostController::class, 'edit'])->name('posts.edit');
         Route::put('/posts/{id}', [PostController::class, 'update'])->name('posts.update');
@@ -83,6 +84,7 @@ Route::middleware([
         // Academic programs: canonical data from IMS, website presentation from Web API.
         Route::get('/programs', [ProgramController::class, 'index'])->name('programs.index');
         Route::get('/programs/{programId}/edit', [ProgramController::class, 'edit'])->name('programs.edit');
+        Route::get('/programs/{programId}/preview', [ProgramController::class, 'preview'])->name('programs.preview');
         Route::put('/programs/{programId}', [ProgramController::class, 'update'])->name('programs.update');
         Route::delete('/programs/{programId}', [ProgramController::class, 'destroy'])->name('programs.destroy');
 

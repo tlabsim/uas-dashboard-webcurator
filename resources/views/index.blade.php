@@ -41,120 +41,68 @@
         </div>        
     </div>
 
-    <!-- Key Metrics - Compact Cards -->
-    <div class="mt-4 grid grid-cols-2 gap-4 mb-6 md:grid-cols-4 xl:grid-cols-4">
-        <!-- Total Posts -->
-        <div class="card">
-            <div class="p-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs text-gray-600 uppercase tracking-wider mb-1">Total Posts</p>
-                        <p class="text-2xl font-bold text-gray-900">{{ $statistics['total_posts'] }}</p>
-                        <p class="text-xs text-green-600 mt-1">
-                            <span class="font-medium">{{ $statistics['published_posts'] }}</span> published
-                        </p>
-                    </div>
-                    <div class="rounded-lg p-2" style="background: color-mix(in srgb, rgb(59 130 246) 12%, var(--surface));">
-                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
+    @php
+        $metrics = [
+            ['Total posts', 'posts', 'total_posts', '#367cf5', 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z'],
+            ['Pages', 'pages', 'total_pages', '#0aaa78', 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+            ['Categories', 'menus', 'total_categories', '#9957ec', 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z'],
+            ['Snippets', 'snippets', 'total_snippets', '#e78b10', 'M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z'],
+        ];
+    @endphp
+    @push('styles')
+    <style>
+        .wc-metrics { container-type:inline-size; margin-bottom:1.5rem }
+        .wc-metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem }
+        .wc-metrics .wc-metric {
+            display:flex; flex-direction:column; gap:.85rem; padding:1.15rem 1.3rem;
+            background:linear-gradient(125deg, color-mix(in srgb,var(--accent-stat) 7%,var(--surface)),var(--surface) 75%);
+            color:var(--text-strong); text-decoration:none; transition:border-color .18s;
+        }
+        .wc-metric-label { display:flex; align-items:center; gap:.65rem; font-size:.95rem; font-weight:600 }
+        .wc-metric-icon { display:grid; place-items:center; width:2rem; height:2rem; border-radius:.65rem;
+            background:color-mix(in srgb,var(--accent-stat) 12%,var(--surface));
+            color:color-mix(in srgb,var(--accent-stat) 80%,currentColor) }
+        .wc-metric-arrow { margin-left:auto; color:var(--text-soft); transition:transform .18s }
+        .wc-metric-value { display:flex; align-items:baseline; flex-wrap:wrap; gap:.35rem .65rem; margin-top:auto }
+        .wc-metric-value strong { font-size:1.95rem; line-height:1.1; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+        .wc-metric-value small { font-size:.8rem; font-weight:500 }
+        .wc-metrics .wc-metric:is(:hover,:focus-visible) { border-color:var(--accent-stat) }
+        @media (prefers-reduced-motion:no-preference) {
+            .wc-metric:is(:hover,:focus-visible) .wc-metric-arrow { transform:translate(2px,-2px) }
+        }
+        @container (max-width:50rem) {
+            .wc-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem }
+        }
+        @container (max-width:28rem) {
+            .wc-metrics .wc-metric { padding:.85rem; gap:.6rem }
+            .wc-metric-label { font-size:.85rem; gap:.4rem }
+            .wc-metric-icon { width:1.65rem; height:1.65rem }
+            .wc-metric-arrow { display:none }
+            .wc-metric-value strong { font-size:1.55rem }
+        }
+    </style>
+    @endpush
+    <nav class="wc-metrics" aria-label="Content overview">
+        <div class="wc-metric-grid">
+            @foreach($metrics as [$label, $section, $key, $color, $icon])
+                <a class="card wc-metric" href="{{ route('dashboard.web_curator.'.$section.'.index') }}" style="--accent-stat:{{ $color }}">
+                    <span class="wc-metric-label">
+                        <span class="wc-metric-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $icon }}"/></svg>
+                        </span>
+                        {{ $label }}
+                        <svg class="wc-metric-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+                    </span>
+                    <span class="wc-metric-value">
+                        <strong>{{ $statistics[$key] }}</strong>
+                        @if($key === 'total_posts')
+                            <small class="text-green-600">{{ $statistics['published_posts'] }} published</small>
+                        @endif
+                    </span>
+                </a>
+            @endforeach
         </div>
-
-        <!-- Total Pages -->
-        <div class="card">
-            <div class="p-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs text-gray-600 uppercase tracking-wider mb-1">Pages</p>
-                        <p class="text-2xl font-bold text-gray-900">{{ $statistics['total_pages'] }}</p>
-                        <p class="text-xs text-gray-500 mt-1">Content pages</p>
-                    </div>
-                    <div class="rounded-lg p-2" style="background: color-mix(in srgb, rgb(34 197 94) 12%, var(--surface));">
-                        <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Categories -->
-        <div class="card">
-            <div class="p-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs text-gray-600 uppercase tracking-wider mb-1">Categories</p>
-                        <p class="text-2xl font-bold text-gray-900">{{ $statistics['total_categories'] }}</p>
-                        <p class="text-xs text-gray-500 mt-1">Content groups</p>
-                    </div>
-                    <div class="rounded-lg p-2" style="background: color-mix(in srgb, rgb(168 85 247) 12%, var(--surface));">
-                        <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Snippets -->
-        <div class="card">
-            <div class="p-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs text-gray-600 uppercase tracking-wider mb-1">Snippets</p>
-                        <p class="text-2xl font-bold text-gray-900">{{ $statistics['total_snippets'] }}</p>
-                        <p class="text-xs text-gray-500 mt-1">Reusable blocks</p>
-                    </div>
-                    <div class="rounded-lg p-2" style="background: color-mix(in srgb, rgb(245 158 11) 12%, var(--surface));">
-                        <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- <div class="card">
-            <div class="p-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs text-gray-600 uppercase tracking-wider mb-1">Media</p>
-                        <p class="text-2xl font-bold text-gray-900">{{ $statistics['total_media'] }}</p>
-                        <p class="text-xs text-gray-500 mt-1">
-                            <span class="font-medium">{{ $statistics['image_media'] }}</span> images
-                        </p>
-                    </div>
-                    <div class="rounded-lg p-2" style="background: color-mix(in srgb, rgb(14 165 233) 12%, var(--surface));">
-                        <svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="p-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-xs text-gray-600 uppercase tracking-wider mb-1">Galleries</p>
-                        <p class="text-2xl font-bold text-gray-900">{{ $statistics['total_galleries'] }}</p>
-                        <p class="text-xs text-green-600 mt-1">
-                            <span class="font-medium">{{ $statistics['published_galleries'] }}</span> published
-                        </p>
-                    </div>
-                    <div class="rounded-lg p-2" style="background: color-mix(in srgb, rgb(16 185 129) 12%, var(--surface));">
-                        <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-        </div> -->
-    </div>
+    </nav>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <!-- Recent Posts - Takes 2 columns -->
@@ -173,19 +121,16 @@
                     @forelse($recentPosts as $post)
                     <div class="p-4 transition-colors !last:border-b-0" style="border-bottom: 1px solid color-mix(in srgb, var(--border-soft) 56%, transparent);">
                         <div class="flex gap-4">
-                            @if(!empty($post['featured_image_uri']))
-                            <div class="flex-shrink-0">
-                                <img src="{{ $post['featured_image_uri'] }}" alt="{{ $post['post_title'] ?? 'Post' }}" 
-                                     class="w-16 h-16 object-cover rounded">
-                            </div>
-                            @else
-                            <div class="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded" style="background: var(--surface-muted);">
+                            <div class="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded" style="background: var(--surface-muted);">
+                                @if(!empty($post['featured_image_uri']))
+                                    <img src="{{ $post['featured_image_uri'] }}" alt="" onerror="this.remove()"
+                                         class="absolute inset-0 w-16 h-16 object-cover" style="background: var(--surface-muted);">
+                                @endif
                                 <!-- <svg class="w-8 h-8" style="color: var(--text-soft);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                                 </svg> -->
                                 <svg class="h-8 w-8" viewBox="0 0 40 32" fill="rgba(100, 115, 142, 0.4)"><g><path d="M10.459 15.294c2.757 0 5-2.243 5-5s-2.243-5-5-5-5 2.243-5 5 2.243 5 5 5m0-9c2.206 0 4 1.794 4 4s-1.794 4-4 4-4-1.794-4-4 1.794-4 4-4"/><path d="M40 30.5v-29c0-.827-.673-1.5-1.5-1.5h-37C.673 0 0 .673 0 1.5v29c0 .827.673 1.5 1.5 1.5h37c.827 0 1.5-.673 1.5-1.5m-39 0v-29a.5.5 0 0 1 .5-.5h37a.5.5 0 0 1 .5.5v29a.5.5 0 0 1-.5.5h-37a.5.5 0 0 1-.5-.5"/><path d="M27.73 11.086a1.375 1.375 0 0 0-1.938.003L14.646 22.235a.37.37 0 0 1-.519.008l-2.583-2.429a1.37 1.37 0 0 0-1.912.03l-6.986 6.99a.5.5 0 0 0 .708.708l6.986-6.989a.373.373 0 0 1 .52-.008l2.583 2.428a1.365 1.365 0 0 0 1.911-.029l11.145-11.146a.37.37 0 0 1 .526-.001l9.622 9.566a.5.5 0 1 0 .705-.709z"/></g></svg>
                             </div>
-                            @endif
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-start justify-between gap-2">
                                     <h6 class="truncate text-sm font-semibold" style="color: var(--text-strong);">
