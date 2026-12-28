@@ -22,6 +22,10 @@ Route::middleware([
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('index');
 
+        if (app()->environment('local')) {
+            Route::get('/local-image/{path}', [MediaController::class, 'localImage'])->where('path', '.*');
+        }
+
         // Static Pages
         Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
         Route::get('/pages/create', [PageController::class, 'create'])->name('pages.create');

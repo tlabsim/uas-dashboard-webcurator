@@ -26,6 +26,7 @@ class WebsiteAppearanceController extends Controller
     ];
 
     private const OPTIONAL_KEYS = [
+        'site_features' => 'string',
         'template_key' => 'string',
         'hero_title' => 'string',
         'hero_summary' => 'string',
@@ -42,6 +43,7 @@ class WebsiteAppearanceController extends Controller
     ];
 
     private const SECTION_ORDER = [
+        'spotlight' => 'Featured links',
         'head_message' => 'Head Message',
         'academic_programs' => 'Academic Programs',
         'research' => 'Research',
@@ -96,6 +98,21 @@ class WebsiteAppearanceController extends Controller
             $templates = $this->templateOptionsForEntity($entity);
             $fontOptions = config('web_curator.website_font_options', []);
             $sectionOrder = $this->normalizeSectionOrder((string) ($values['homepage_sections_order'] ?? ''));
+            $sectionOptions = self::SECTION_ORDER;
+            $type = Str::lower(trim((string) data_get($entity, 'cachedData.entity_type', '')));
+            $priority = match ($type) {
+                'club', 'student club' => ['events', 'spotlight', 'featured_gallery'],
+                'hall', 'student hall', 'residential hall', 'residence hall' => ['spotlight', 'notices'],
+                'institute' => ['spotlight', 'research'],
+                default => [],
+            };
+            if (!$appearanceSettings->has('homepage_sections_order')) {
+                $sectionOrder = array_unique(array_merge($priority, $sectionOrder));
+            }
+            if ($priority && $type !== 'institute') {
+                unset($sectionOptions['academic_programs'], $sectionOptions['research']);
+            }
+            $sectionOrder = array_values(array_intersect($sectionOrder, array_keys($sectionOptions)));
             $disabledSections = $this->normalizeSectionState((string) ($values['homepage_sections_disabled'] ?? ''));
             $galleries = collect(data_get($this->responseData($galleriesResponse, []), 'data', $this->responseData($galleriesResponse, [])))
                 ->filter(fn ($gallery) => is_array($gallery) || is_object($gallery))
@@ -105,13 +122,13 @@ class WebsiteAppearanceController extends Controller
 
             return view('web_curator::website_appearance.edit', [
                 'entity' => $entity,
-                'appearanceValues' => $values,
+                'appearanceValues' => array_replace($values, $request->old()),
                 'templates' => $templates,
                 'fontOptions' => $fontOptions,
                 'galleries' => $galleries,
-                'sectionOptions' => self::SECTION_ORDER,
-                'sectionOrder' => $sectionOrder,
-                'disabledSections' => $disabledSections,
+                'sectionOptions' => $sectionOptions,
+                'sectionOrder' => $request->old('section_order', $sectionOrder),
+                'disabledSections' => $request->hasSession() && $request->session()->hasOldInput('section_order') ? $request->old('disabled_sections', []) : $disabledSections,
             ]);
         } catch (\Throwable $exception) {
             \Log::error('Failed to load website appearance screen.', [
@@ -135,7 +152,19 @@ class WebsiteAppearanceController extends Controller
         }
 
         $validated = $request->validate([
-            'template_key' => 'nullable|string|max:100',
+            'template_key' => ['nullable', \Illuminate\Validation\Rule::in(array_column(config('web_curator.website_templates', []), 'key'))],
+            'directory' => 'nullable|in:classic,folio,roster',
+            'introduction_layout' => 'nullable|in:classic,editorial',
+            'notice_enabled' => 'nullable|boolean',
+            'notice_text' => 'nullable|required_if:notice_enabled,1|string|max:240',
+            'notice_url' => 'nullable|url:http,https|max:1024',
+            'notice_from' => 'nullable|date_format:Y-m-d',
+            'notice_until' => ['nullable', 'date_format:Y-m-d', ...($request->filled('notice_from') ? ['after_or_equal:notice_from'] : [])],
+            'feature_title' => 'nullable|string|max:80',
+            'links' => 'nullable|array|max:8',
+            'links.*.label' => 'nullable|required_with:links.*.url|string|max:80',
+            'links.*.url' => 'nullable|required_with:links.*.label|url:http,https|max:1024',
+            'links.*.detail' => 'nullable|string|max:150',
             'hero_title' => 'nullable|string|max:255',
             'hero_subheading' => 'nullable|string|max:255',
             'hero_subheading_position' => 'required|in:auto,above,below',
@@ -176,7 +205,15 @@ class WebsiteAppearanceController extends Controller
                 ->where('key_group', self::SETTINGS_GROUP)
                 ->keyBy('setting_key');
 
+            $features = \Illuminate\Support\Arr::only($validated, [
+                'directory', 'introduction_layout', 'notice_text', 'notice_url', 'notice_from', 'notice_until', 'feature_title',
+            ]);
+            $features['notice_enabled'] = $request->boolean('notice_enabled');
+            $features['links'] = collect($validated['links'] ?? [])->filter(fn ($item) => filled($item['label'] ?? null))
+                ->map(fn ($item) => \Illuminate\Support\Arr::only($item, ['label', 'url', 'detail']))->values();
+
             $payload = [
+                'site_features' => json_encode($features, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 'template_key' => trim((string) ($validated['template_key'] ?? '')),
                 'hero_title' => trim((string) ($validated['hero_title'] ?? '')),
                 'hero_subheading' => trim((string) ($validated['hero_subheading'] ?? '')),
@@ -217,6 +254,7 @@ class WebsiteAppearanceController extends Controller
 
             return redirect()
                 ->route('dashboard.web_curator.website_appearance.edit')
+                ->with('appearance_tab', $request->input('appearance_tab'))
                 ->with('success', 'Website appearance updated successfully.');
         } catch (\Throwable $exception) {
             \Log::error('Failed to update website appearance settings.', [
@@ -239,6 +277,8 @@ class WebsiteAppearanceController extends Controller
         string $value,
         string $valueType
     ): void {
+        if ($existingSetting && (string) data_get($existingSetting, 'value') === $value) return;
+
         if ($existingSetting) {
             $response = $this->webApiClient($request)->put(
                 $this->webApiUrl('editor/entity/settings/' . data_get($existingSetting, 'id')),
@@ -336,6 +376,9 @@ class WebsiteAppearanceController extends Controller
             ->values();
 
         // Existing saved orders predate these sections; insert them at their defaults.
+        if (!$order->contains('spotlight')) {
+            $order->prepend('spotlight');
+        }
         if (!$order->contains('research')) {
             $newsIndex = $order->search('news');
             $newsIndex === false

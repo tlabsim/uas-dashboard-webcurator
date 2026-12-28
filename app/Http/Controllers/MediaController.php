@@ -13,6 +13,24 @@ class MediaController extends Controller
 {
     use InteractsWithWebApi;
 
+    // The local HTTPS dashboard shares a checkout with the HTTP-only media server.
+    public function localImage(Request $request, string $path)
+    {
+        abort_unless(app()->environment('local'), 404);
+        $id = (int) ($this->entityContext($request)['entity_id'] ?? 0);
+        abort_unless($id > 0 && preg_match('~^e'.$id.'/[a-zA-Z0-9_./-]+$~D', $path), 404);
+        $media = base_path('../../uas-web/uas-web-api/storage/app/public/media');
+        $root = realpath($media.'/e'.$id);
+        $file = realpath($media.'/'.$path);
+        abort_unless($root && $file && str_starts_with($file, $root.DIRECTORY_SEPARATOR) && is_file($file), 404);
+        $mime = mime_content_type($file);
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'], true), 404);
+
+        return response()->file($file, [
+            'Content-Type' => $mime, 'X-Content-Type-Options' => 'nosniff',
+        ])->setPrivate();
+    }
+
     public function index(Request $request)
     {
         $context = $this->entityContext($request);

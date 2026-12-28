@@ -5,6 +5,27 @@
 @endpush
 
 @push('head-scripts')
+    @if(app()->environment('local') && request()->isSecure())
+        <script>
+            (() => {
+                const fix = image => {
+                    const src = image.getAttribute('src') || '';
+                    const prefix = 'http://web-api.nstu.local/storage/media/';
+                    if (src.startsWith(prefix)) image.src = '/web-curator/local-image/' + src.slice(prefix.length);
+                    else if (src.startsWith('http://ims.nstu.local/')) image.src = src.replace('http:', 'https:');
+                };
+                new MutationObserver(records => {
+                    for (const record of records) {
+                        if (record.type === 'attributes' && record.target instanceof HTMLImageElement) fix(record.target);
+                        for (const node of record.addedNodes) {
+                            if (node instanceof HTMLImageElement) fix(node);
+                            else if (node instanceof Element) node.querySelectorAll('img').forEach(fix);
+                        }
+                    }
+                }).observe(document.documentElement, { subtree:true, childList:true, attributes:true, attributeFilter:['src'] });
+            })();
+        </script>
+    @endif
     @moduleVite('web_curator', 'app', 'js')
 @endpush
 

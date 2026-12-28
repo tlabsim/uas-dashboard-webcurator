@@ -20,6 +20,7 @@
 @endphp
 
 @push('styles')
+    @include('web_curator::website_appearance.styles')
     @if ($previewFontFamilies !== '')
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family={{ urlencode($previewFontFamilies) }}" rel="stylesheet">
@@ -30,6 +31,8 @@
 <div
     class="space-y-6"
     x-data="websiteAppearanceForm({
+        initialTab: @js(old('appearance_tab', session('appearance_tab', 'updates'))),
+        firstError: @js($errors->keys()[0] ?? null),
         initial: @js($appearanceValues),
         entity: @js($entity),
         imsLogo: @js(data_get($entity, 'cachedData.logo_url', data_get($entity, 'cached_data.logo_url'))),
@@ -50,7 +53,7 @@
             <div>
                 <h2 class="page-title">Website Appearance</h2>
                 <p class="mt-1 text-sm text-gray-600">
-                    Template, hero, theme, and homepage sections.
+                    Save changes applies your edits across all tabs.
                 </p>
             </div>
             @if ($entityWebsiteUrl)
@@ -74,108 +77,100 @@
         <div class="alert alert-error">{{ session('error') }}</div>
     @endif
 
-    <!-- @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif -->
-
-    <form method="POST" action="{{ route('dashboard.web_curator.website_appearance.update') }}" class="space-y-6">
+    @php
+        $tabs = ['updates' => 'Announcements & links', 'sections' => 'Homepage', 'hero' => 'Hero', 'layouts' => 'Layouts', 'brand' => 'Branding'];
+    @endphp
+    <form method="POST" action="{{ route('dashboard.web_curator.website_appearance.update') }}" class="appearance-editor space-y-5" @pageshow.window="saving = false"
+          x-ref="editor" @submit.prevent="save($event)">
         @csrf
         @method('PUT')
-
+        <input type="hidden" name="appearance_tab" :value="tab">
+        <div class="appearance-toolbar" x-ref="toolbar">
+            <div role="tablist" aria-label="Appearance settings" @keydown="navigateTabs($event)">
+                @foreach($tabs as $key => $label)
+                    <button type="button" role="tab" id="tab-{{ $key }}" aria-controls="panel-{{ $key }}"
+                        :aria-selected="tab === '{{ $key }}'" :tabindex="tab === '{{ $key }}' ? 0 : -1"
+                        @click="activate('{{ $key }}')">{{ $label }}</button>
+                @endforeach
+            </div>
+            <div class="appearance-actions">
+                <a href="{{ route('dashboard.web_curator.index') }}" class="btn-base btn-outline btn-sm">Cancel</a>
+                <button type="submit" class="btn-base btn-primary" :disabled="saving" x-text="saving ? 'Saving...' : 'Save changes'">Save changes</button>
+            </div>
+        </div>
+        <section id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" data-panel="updates" x-show="tab === 'updates'" x-cloak class="space-y-5">
+        @include('web_curator::website_appearance.features')
+        </section>
+        <section id="panel-sections" role="tabpanel" aria-labelledby="tab-sections" data-panel="sections" x-show="tab === 'sections'" x-cloak class="space-y-5">
         <div class="card">
-            <div class="card-header">
-                <h3 class="card-title">Template</h3>
+            <div class="card-header flex items-center justify-between gap-3">
+                <h3 class="card-title">Homepage sections</h3>
+                <button type="button" class="btn-base btn-secondary btn-sm" @click="resetSections()">Reset order</button>
             </div>
 
-            <div class="space-y-4">
-                <div class="space-y-4">
-                    <div>
-                        <label for="template_key" class="label-base">Website Template</label>
-                        <select name="template_key" id="template_key" x-model="form.template_key" class="select-base w-full">
-                            <option value="">Inherit entity-type default</option>
-                            <template x-for="template in templates" :key="template.key">
-                                <option :value="template.key" x-text="template.label"></option>
-                            </template>
-                        </select>
-                    </div>
+            <div class="space-y-2">
+                <template x-for="(sectionKey, index) in sectionOrder" :key="sectionKey">
+                    <div class="flex min-h-[3.5rem] items-center gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)] px-4 py-2">
+                        <input type="hidden" name="section_order[]" :value="sectionKey">
+                        <template x-if="isSectionDisabled(sectionKey)">
+                            <input type="hidden" name="disabled_sections[]" :value="sectionKey">
+                        </template>
 
-                    <div class="rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)] p-4">
-                        <div class="flex items-start gap-3">
-                            <div class="mt-0.5 flex shrink-0 items-center justify-center text-[var(--accent)]">
-                                <svg class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                    <path d="M20.399 2.551a.75.75 0 0 1 1.202.898l-7.232 9.69a1.537 1.537 0 0 1-2.364.11l-3.561-3.94a.75.75 0 1 1 1.112-1.006l3.562 3.94l.007.004q.006.003.02.003l.017-.004l.004-.004zM9.367 2.25H9.4a.75.75 0 1 1 0 1.5c-1.132 0-1.937 0-2.566.052c-.62.05-1.005.147-1.31.302a3.25 3.25 0 0 0-1.42 1.42c-.155.305-.251.69-.302 1.31c-.051.63-.052 1.434-.052 2.566v5.2c0 1.133 0 1.937.052 2.566c.05.62.147 1.005.302 1.31a3.25 3.25 0 0 0 1.42 1.42c.305.155.69.251 1.31.302c.63.052 1.434.052 2.566.052h5.2c1.133 0 1.937 0 2.566-.052c.62-.05 1.005-.147 1.31-.302a3.25 3.25 0 0 0 1.42-1.42c.155-.305.251-.69.302-1.31c.051-.63.052-1.434.052-2.566v-1.1a.75.75 0 0 1 1.5 0v1.133c0 1.092 0 1.958-.057 2.655c-.058.714-.18 1.317-.46 1.869a4.75 4.75 0 0 1-2.076 2.075c-.552.281-1.155.403-1.869.461c-.697.057-1.563.057-2.655.057H9.367c-1.092 0-1.958 0-2.655-.057c-.714-.058-1.317-.18-1.868-.46a4.75 4.75 0 0 1-2.076-2.076c-.281-.552-.403-1.155-.461-1.869c-.057-.697-.057-1.563-.057-2.655V9.367c0-1.092 0-1.958.057-2.655c.058-.714.18-1.317.46-1.868a4.75 4.75 0 0 1 2.077-2.076c.55-.281 1.154-.403 1.868-.461c.697-.057 1.563-.057 2.655-.057"/>
+                        <div class="flex w-10 shrink-0 flex-col items-center gap-1">
+                            <button type="button" class="btn-icon h-6 w-6 disabled:cursor-not-allowed disabled:opacity-100" :class="index === 0 ? 'text-gray-300 border-gray-200 bg-gray-50' : ''" @click="moveSection(index, -1)" :disabled="index === 0" aria-label="Move up">
+                                <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 14 6-6 6 6" />
                                 </svg>
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-[var(--text-soft)]">Selected Template</p>
-                                <p class="mt-2 text-sm font-semibold text-[var(--text-strong)]" x-text="selectedTemplateLabel"></p>
-                                <p class="mt-1 text-sm text-[var(--text-soft)]" x-text="selectedTemplateDescription"></p>
-                            </div>
+                            </button>
+                            <button type="button" class="btn-icon h-6 w-6 disabled:cursor-not-allowed disabled:opacity-100" :class="index === sectionOrder.length - 1 ? 'text-gray-300 border-gray-200 bg-gray-50' : ''" @click="moveSection(index, 1)" :disabled="index === sectionOrder.length - 1" aria-label="Move down">
+                                <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 10 6 6 6-6" />
+                                </svg>
+                            </button>
                         </div>
+
+                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-sm font-semibold text-[var(--text-soft)]" x-text="index + 1"></div>
+
+                        <div class="min-w-0 flex-1">
+                            <p class="font-semibold text-[var(--text-strong)]" x-text="sectionKey === 'head_message' ? 'About & head message' : sectionOptions[sectionKey]"></p>
+
+                        </div>
+
+                        <label class="shrink-0">
+                            <input
+                                type="checkbox"
+                                class="toggle-switch"
+                                :aria-label="sectionOptions[sectionKey]"
+                                :checked="!isSectionDisabled(sectionKey)"
+                                @change="toggleSection(sectionKey)"
+                            >
+                        </label>
                     </div>
-                </div>
+                </template>
             </div>
         </div>
-
-        <div class="card">
+        <div class="card" x-show="!isSectionDisabled('featured_gallery')" x-cloak>
             <div class="card-header">
-                <h3 class="card-title">Entity Logos</h3>
+                <h3 class="card-title">Featured Gallery</h3>
             </div>
 
-            <input type="hidden" name="website_logo_on_light" x-model="form.website_logo_on_light">
-            <input type="hidden" name="website_logo_on_dark" x-model="form.website_logo_on_dark">
-
-            <div class="grid gap-5 lg:grid-cols-2">
-                <div class="overflow-hidden rounded-2xl border border-[var(--border-soft)]">
-                    <div class="flex min-h-40 items-center justify-center bg-slate-50 p-6">
-                        <template x-if="logoPreview('website_logo_on_light')">
-                            <img :src="logoPreview('website_logo_on_light')" alt="Logo preview for light backgrounds" class="max-h-24 max-w-full object-contain">
+            <div class="space-y-3">
+                <div>
+                    <label for="featured_gallery_id" class="label-base">Gallery</label>
+                    <select name="featured_gallery_id" id="featured_gallery_id" x-model="form.featured_gallery_id" class="select-base w-full">
+                        <option value="">Use auto-selected featured gallery</option>
+                        <template x-for="gallery in galleries" :key="gallery.id">
+                            <option :value="String(gallery.id)" x-text="galleryOptionLabel(gallery)"></option>
                         </template>
-                        <template x-if="!logoPreview('website_logo_on_light')">
-                            <p class="text-sm text-slate-500">No logo available</p>
-                        </template>
-                    </div>
-                    <div class="border-t border-[var(--border-soft)] bg-[var(--surface)] p-4">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                                <h4 class="font-semibold text-[var(--text-strong)]">For light backgrounds</h4>
-                                <p class="mt-1 text-xs text-[var(--text-soft)]" x-text="logoSourceLabel('website_logo_on_light')"></p>
-                            </div>
-                            <button type="button" class="text-sm font-medium text-[var(--accent)] hover:underline" x-show="hasLogoOverride('website_logo_on_light')" @click="clearLogo('website_logo_on_light')">Clear</button>
-                        </div>
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            <button type="button" class="btn-base btn-primary" @click="openLogoMediaPicker('website_logo_on_light', false)">Choose Image</button>
-                            <button type="button" class="btn-base btn-secondary" @click="openLogoMediaPicker('website_logo_on_light', true)">Upload Image</button>
-                        </div>
-                    </div>
+                    </select>
                 </div>
-
-                <div class="overflow-hidden rounded-2xl border border-[var(--border-soft)]">
-                    <div class="flex min-h-40 items-center justify-center bg-slate-900 p-6">
-                        <template x-if="logoPreview('website_logo_on_dark')">
-                            <img :src="logoPreview('website_logo_on_dark')" alt="Logo preview for dark backgrounds" class="max-h-24 max-w-full object-contain">
-                        </template>
-                        <template x-if="!logoPreview('website_logo_on_dark')">
-                            <p class="text-sm text-slate-400">No logo available</p>
-                        </template>
-                    </div>
-                    <div class="border-t border-[var(--border-soft)] bg-[var(--surface)] p-4">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                                <h4 class="font-semibold text-[var(--text-strong)]">For dark backgrounds</h4>
-                                <p class="mt-1 text-xs text-[var(--text-soft)]" x-text="logoSourceLabel('website_logo_on_dark')"></p>
-                            </div>
-                            <button type="button" class="text-sm font-medium text-[var(--accent)] hover:underline" x-show="hasLogoOverride('website_logo_on_dark')" @click="clearLogo('website_logo_on_dark')">Clear</button>
-                        </div>
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            <button type="button" class="btn-base btn-primary" @click="openLogoMediaPicker('website_logo_on_dark', false)">Choose Image</button>
-                            <button type="button" class="btn-base btn-secondary" @click="openLogoMediaPicker('website_logo_on_dark', true)">Upload Image</button>
-                        </div>
-                    </div>
-                </div>
+                <p class="text-sm text-[var(--text-soft)]">
+                    Choose a specific gallery for the homepage. Leave empty to use the currently featured public gallery.
+                </p>
             </div>
         </div>
-
+        </section>
+        <section id="panel-hero" role="tabpanel" aria-labelledby="tab-hero" data-panel="hero" x-show="tab === 'hero'" x-cloak class="space-y-5">
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title">Hero</h3>
@@ -364,7 +359,21 @@
                 </div>
             </div>
         </div>
-
+        </section>
+        <section id="panel-layouts" role="tabpanel" aria-labelledby="tab-layouts" data-panel="layouts" x-show="tab === 'layouts'" x-cloak class="space-y-5">
+        <div class="card space-y-3">
+            <label for="template_key" class="card-title">Website template</label>
+            <select name="template_key" id="template_key" x-model="form.template_key" class="select-base w-full">
+                <option value="">Use the default for this entity</option>
+                @foreach ($templates as $template)
+                    <option value="{{ $template['key'] }}">{{ $template['label'] }}</option>
+                @endforeach
+            </select>
+            <p class="text-sm text-[var(--text-soft)]" x-text="selectedTemplateDescription"></p>
+        </div>
+        @include('web_curator::website_appearance.layouts')
+        </section>
+        <section id="panel-brand" role="tabpanel" aria-labelledby="tab-brand" data-panel="brand" x-show="tab === 'brand'" x-cloak class="space-y-5">
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title">Theme</h3>
@@ -435,79 +444,65 @@
                 </div>
             </div>
         </div>
-
-        <div class="card" x-show="!isSectionDisabled('featured_gallery')" x-cloak>
-            <div class="card-header">
-                <h3 class="card-title">Featured Gallery</h3>
-            </div>
-
-            <div class="space-y-3">
-                <div>
-                    <label for="featured_gallery_id" class="label-base">Gallery</label>
-                    <select name="featured_gallery_id" id="featured_gallery_id" x-model="form.featured_gallery_id" class="select-base w-full">
-                        <option value="">Use auto-selected featured gallery</option>
-                        <template x-for="gallery in galleries" :key="gallery.id">
-                            <option :value="String(gallery.id)" x-text="galleryOptionLabel(gallery)"></option>
-                        </template>
-                    </select>
-                </div>
-                <p class="text-sm text-[var(--text-soft)]">
-                    Choose a specific gallery for the homepage. Leave empty to use the currently featured public gallery.
-                </p>
-            </div>
-        </div>
-
         <div class="card">
-            <div class="card-header flex items-center justify-between gap-3">
-                <h3 class="card-title">Homepage Sections</h3>
-                <button type="button" class="btn-base btn-secondary btn-sm" @click="resetSections()">Reset order</button>
+            <div class="card-header">
+                <h3 class="card-title">Entity Logos</h3>
             </div>
 
-            <div class="space-y-2">
-                <template x-for="(sectionKey, index) in sectionOrder" :key="sectionKey">
-                    <div class="flex min-h-[3.5rem] items-center gap-3 rounded-2xl border border-[var(--border-soft)] bg-[var(--surface)] px-4 py-2">
-                        <input type="hidden" name="section_order[]" :value="sectionKey">
-                        <template x-if="isSectionDisabled(sectionKey)">
-                            <input type="hidden" name="disabled_sections[]" :value="sectionKey">
+            <input type="hidden" name="website_logo_on_light" x-model="form.website_logo_on_light">
+            <input type="hidden" name="website_logo_on_dark" x-model="form.website_logo_on_dark">
+
+            <div class="grid gap-5 lg:grid-cols-2">
+                <div class="overflow-hidden rounded-2xl border border-[var(--border-soft)]">
+                    <div class="flex min-h-40 items-center justify-center bg-slate-50 p-6">
+                        <template x-if="logoPreview('website_logo_on_light')">
+                            <img :src="logoPreview('website_logo_on_light')" alt="Logo preview for light backgrounds" class="max-h-24 max-w-full object-contain">
                         </template>
-
-                        <div class="flex w-10 shrink-0 flex-col items-center gap-1">
-                            <button type="button" class="btn-icon h-6 w-6 disabled:cursor-not-allowed disabled:opacity-100" :class="index === 0 ? 'text-gray-300 border-gray-200 bg-gray-50' : ''" @click="moveSection(index, -1)" :disabled="index === 0" aria-label="Move up">
-                                <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 14 6-6 6 6" />
-                                </svg>
-                            </button>
-                            <button type="button" class="btn-icon h-6 w-6 disabled:cursor-not-allowed disabled:opacity-100" :class="index === sectionOrder.length - 1 ? 'text-gray-300 border-gray-200 bg-gray-50' : ''" @click="moveSection(index, 1)" :disabled="index === sectionOrder.length - 1" aria-label="Move down">
-                                <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 10 6 6 6-6" />
-                                </svg>
-                            </button>
-                        </div>
-
-                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-sm font-semibold text-[var(--text-soft)]" x-text="index + 1"></div>
-
-                        <div class="min-w-0 flex-1">
-                            <p class="font-semibold text-[var(--text-strong)]" x-text="sectionOptions[sectionKey]"></p>
-                            <p class="text-xs font-mono text-[var(--text-soft)]" x-text="sectionKey"></p>
-                        </div>
-
-                        <label class="shrink-0">
-                            <input
-                                type="checkbox"
-                                class="toggle-switch"
-                                :checked="!isSectionDisabled(sectionKey)"
-                                @change="toggleSection(sectionKey)"
-                            >
-                        </label>
+                        <template x-if="!logoPreview('website_logo_on_light')">
+                            <p class="text-sm text-slate-500">No logo available</p>
+                        </template>
                     </div>
-                </template>
+                    <div class="border-t border-[var(--border-soft)] bg-[var(--surface)] p-4">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-semibold text-[var(--text-strong)]">For light backgrounds</h4>
+                                <p class="mt-1 text-xs text-[var(--text-soft)]" x-text="logoSourceLabel('website_logo_on_light')"></p>
+                            </div>
+                            <button type="button" class="text-sm font-medium text-[var(--accent)] hover:underline" x-show="hasLogoOverride('website_logo_on_light')" @click="clearLogo('website_logo_on_light')">Clear</button>
+                        </div>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <button type="button" class="btn-base btn-primary" @click="openLogoMediaPicker('website_logo_on_light', false)">Choose Image</button>
+                            <button type="button" class="btn-base btn-secondary" @click="openLogoMediaPicker('website_logo_on_light', true)">Upload Image</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-hidden rounded-2xl border border-[var(--border-soft)]">
+                    <div class="flex min-h-40 items-center justify-center bg-slate-900 p-6">
+                        <template x-if="logoPreview('website_logo_on_dark')">
+                            <img :src="logoPreview('website_logo_on_dark')" alt="Logo preview for dark backgrounds" class="max-h-24 max-w-full object-contain">
+                        </template>
+                        <template x-if="!logoPreview('website_logo_on_dark')">
+                            <p class="text-sm text-slate-400">No logo available</p>
+                        </template>
+                    </div>
+                    <div class="border-t border-[var(--border-soft)] bg-[var(--surface)] p-4">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <h4 class="font-semibold text-[var(--text-strong)]">For dark backgrounds</h4>
+                                <p class="mt-1 text-xs text-[var(--text-soft)]" x-text="logoSourceLabel('website_logo_on_dark')"></p>
+                            </div>
+                            <button type="button" class="text-sm font-medium text-[var(--accent)] hover:underline" x-show="hasLogoOverride('website_logo_on_dark')" @click="clearLogo('website_logo_on_dark')">Clear</button>
+                        </div>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <button type="button" class="btn-base btn-primary" @click="openLogoMediaPicker('website_logo_on_dark', false)">Choose Image</button>
+                            <button type="button" class="btn-base btn-secondary" @click="openLogoMediaPicker('website_logo_on_dark', true)">Upload Image</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-
-        <div class="flex justify-end gap-3">
-            <a href="{{ route('dashboard.web_curator.index') }}" class="btn-base btn-secondary">Cancel</a>
-            <button type="submit" class="btn-base btn-primary">Save Website Appearance</button>
-        </div>
+        </section>
     </form>
 </div>
 
@@ -528,6 +523,45 @@
         };
 
         return {
+            tab: config.initialTab,
+            saving: false,
+            activate(key) {
+                this.tab = key;
+                this.$nextTick(() => {
+                    const button = document.getElementById('tab-' + key);
+                    button?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    const top = this.$refs.toolbar.getBoundingClientRect().top;
+                    if (this.$refs.editor.getBoundingClientRect().top < top) {
+                        this.$refs.editor.scrollIntoView({block:'start'});
+                    }
+                });
+            },
+            navigateTabs(event) {
+                const buttons = [...event.currentTarget.querySelectorAll('button')];
+                const i = buttons.indexOf(event.target);
+                const index = {ArrowRight:i+1, ArrowLeft:i-1, Home:0, End:buttons.length-1}[event.key];
+                if (index === undefined) return;
+                event.preventDefault();
+                const next = buttons[(index+buttons.length)%buttons.length];
+                next.click();
+                next.focus({preventScroll:true});
+            },
+            save(event) {
+                const form = event.target;
+                const field = form.querySelector(':invalid');
+                if (field) {
+                    this.activate(field.closest('[data-panel]').dataset.panel);
+                    this.$nextTick(() => {
+                        field.scrollIntoView({block:'center'});
+                        field.reportValidity();
+                    });
+                    return;
+                }
+                if (!this.saving) {
+                    this.saving = true;
+                    form.submit();
+                }
+            },
             entity: config.entity || {},
             imsLogo: String(config.imsLogo || '').trim(),
             templates: Array.isArray(config.templates) ? config.templates : [],
@@ -627,7 +661,27 @@
                 };
             },
 
+            destroy() {
+                this.headerObserver?.disconnect();
+            },
             init() {
+                const header = document.querySelector('.dashboard-topbar');
+                if (header) {
+                    this.headerObserver = new ResizeObserver(() => {
+                        this.$refs.editor.style.setProperty('--header-height', header.offsetHeight + 'px');
+                    });
+                    this.headerObserver.observe(header);
+                }
+                this.$nextTick(() => {
+                    const form = this.$refs.editor;
+                    form.noValidate = true;
+                    const name = config.firstError?.replace(/\.([^.]+)/g, '[$1]');
+                    const field = name && form.elements.namedItem(name);
+                    const section = field?.closest?.('[data-panel]');
+                    if (section) this.tab = section.dataset.panel;
+                    if (![...form.querySelectorAll('[data-panel]')].some(el => el.dataset.panel === this.tab)) this.tab = 'updates';
+                    if (this.tab !== 'updates' && !config.firstError) this.activate(this.tab);
+                });
                 const parsed = this.parseOverlayColor(config.initial.hero_overlay_color || 'rgba(15, 23, 42, 0.28)');
                 this.form.hero_overlay_hex = parsed.hex;
                 this.form.hero_overlay_alpha = parsed.alpha;

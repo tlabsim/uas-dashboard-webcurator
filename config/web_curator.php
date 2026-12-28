@@ -17,7 +17,7 @@ return [
     */
     'asset_mode' => env('WEB_CURATOR_ASSET_MODE', 'vite'),
 
-    'entity_web_base_url' => env('WEB_CURATOR_ENTITY_WEB_BASE_URL', 'http://entities.nstu.local'),
+    'entity_web_base_url' => env('WEB_CURATOR_ENTITY_WEB_BASE_URL', env('APP_ENV') === 'local' ? 'http://entities.nstu.local' : 'https://entities.nstu.edu.bd'),
 
     'content_preview' => [
         'secret' => env('UAS_CONTENT_PREVIEW_SECRET'),
@@ -26,10 +26,29 @@ return [
 
     'website_templates' => [
         [
-            'key' => 'department-classic',
-            'label' => 'Department Classic',
-            'description' => 'Content-first entity template with hero, updates, static pages, and faculty directory support.',
-            'entity_types' => ['department', 'academic department', 'faculty', 'institute'],
+            'key' => 'department-classic', 'label' => 'Department Classic',
+            'description' => 'Laboratories, academic resources and student services.',
+            'entity_types' => ['department', 'academic department', 'institute'],
+        ],
+        [
+            'key' => 'institute-focus', 'label' => 'Institute Focus',
+            'description' => 'Research groups, professional courses and facilities.',
+            'entity_types' => ['institute', 'department', 'academic department'],
+        ],
+        [
+            'key' => 'faculty-collection', 'label' => 'Faculty Collection',
+            'description' => 'Departments, academic offices and faculty resources.',
+            'entity_types' => ['faculty'],
+        ],
+        [
+            'key' => 'hall-residence', 'label' => 'Residence Life',
+            'description' => 'Room allocation, dining, maintenance and resident guidance.',
+            'entity_types' => ['hall', 'residential hall', 'student hall', 'residence hall'],
+        ],
+        [
+            'key' => 'club-studio', 'label' => 'Club Studio',
+            'description' => 'Join the club, meet the committee and explore activities.',
+            'entity_types' => ['student club', 'club'],
         ],
     ],
 
