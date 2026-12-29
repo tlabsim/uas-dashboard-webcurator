@@ -5,7 +5,7 @@
     $initialCoverId = old('cover_media_item_id', $selectedCoverId ?? null);
 @endphp
 
-<form method="POST"
+<form method="POST" data-enable-quick-save="true"
       action="{{ $action }}"
       class="space-y-6"
       x-data="galleryEditorPage({
@@ -253,7 +253,7 @@
 
     <div class="flex flex-wrap gap-3 border-t border-[var(--border-soft)] pt-4">
         <a href="{{ route('dashboard.web_curator.galleries.index') }}" class="btn-base btn-secondary">Cancel</a>
-        <button type="submit" class="btn-base btn-primary">{{ $submitLabel }}</button>
+        <button type="submit" aria-keyshortcuts="Control+S Meta+S" title="Save (Ctrl+S or Cmd+S)" class="btn-base btn-primary">{{ $submitLabel }}</button>
     </div>
 </form>
 

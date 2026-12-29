@@ -11,6 +11,9 @@
     $entityWebsiteUrl = $entitySlug
         ? ($entityWebBaseUrl !== '' ? $entityWebBaseUrl . '/' . ltrim($entitySlug, '/') : '/' . ltrim($entitySlug, '/'))
         : null;
+    if ((int) data_get($entityInfo, 'entity_id') === config('web_curator.university_id')) {
+        $entityWebsiteUrl = config('web_curator.university_url');
+    }
 @endphp
 
 @section('dashboard-content')
@@ -51,29 +54,51 @@
     @endphp
     @push('styles')
     <style>
-        .wc-metrics { container-type:inline-size; margin-bottom:1.5rem }
+        .wc-metrics { container:metrics / inline-size; margin-bottom:1.5rem }
         .wc-metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem }
         .wc-metrics .wc-metric {
+            position:relative; container:metric / inline-size;
             display:flex; flex-direction:column; gap:.85rem; padding:1.15rem 1.3rem;
             background:linear-gradient(125deg, color-mix(in srgb,var(--accent-stat) 7%,var(--surface)),var(--surface) 75%);
             color:var(--text-strong); text-decoration:none; transition:border-color .18s;
         }
-        .wc-metric-label { display:flex; align-items:center; gap:.65rem; font-size:.95rem; font-weight:600 }
+        .wc-metric-label { display:flex; align-items:center; gap:.65rem; font-size:.95rem; font-weight:600; color:inherit; text-decoration:none }
+        .wc-metric-label::after { content:""; position:absolute; inset:0; border-radius:1rem }
         .wc-metric-icon { display:grid; place-items:center; width:2rem; height:2rem; border-radius:.65rem;
             background:color-mix(in srgb,var(--accent-stat) 12%,var(--surface));
             color:color-mix(in srgb,var(--accent-stat) 80%,currentColor) }
         .wc-metric-arrow { margin-left:auto; color:var(--text-soft); transition:transform .18s }
-        .wc-metric-value { display:flex; align-items:baseline; flex-wrap:wrap; gap:.35rem .65rem; margin-top:auto }
+        .wc-metric-row { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:auto }
+        .wc-metric-value { display:flex; align-items:baseline; flex-wrap:wrap; gap:.15rem .65rem; min-width:0 }
         .wc-metric-value strong { font-size:1.95rem; line-height:1.1; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
-        .wc-metric-value small { font-size:.8rem; font-weight:500 }
-        .wc-metrics .wc-metric:is(:hover,:focus-visible) { border-color:var(--accent-stat) }
-        @media (prefers-reduced-motion:no-preference) {
-            .wc-metric:is(:hover,:focus-visible) .wc-metric-arrow { transform:translate(2px,-2px) }
+        .wc-metric-value small { font-size:.8rem; font-weight:500; overflow-wrap:anywhere }
+        .wc-metric-add {
+            position:relative; display:inline-flex; flex:none; align-items:center; justify-content:center; gap:.25rem;
+            height:2rem; padding:0 .65rem; border-radius:.65rem; font-size:.8rem; font-weight:600; white-space:nowrap;
+            text-decoration:none; color:color-mix(in srgb,var(--accent-stat) 60%,var(--text-strong));
+            background:color-mix(in srgb,var(--accent-stat) 10%,var(--surface));
         }
-        @container (max-width:50rem) {
+        .wc-metric-add:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--accent-stat) 18%,var(--surface)) }
+        .wc-metrics .wc-metric:is(:hover,:focus-within) { border-color:var(--accent-stat) }
+        @container metric (max-width:13rem) {
+            .wc-metric-add { width:2rem; padding:0 }
+            .wc-metric-add span { display:none }
+        }
+        @media (min-width:64rem) {
+            .wc-dashboard-panels { grid-template-columns:minmax(0, 62fr) minmax(0, 38fr) }
+        }
+        .wc-recent-posts .card-title { font-size:calc(1.125rem + 1px) }
+        .wc-quick-actions { container:actions / inline-size }
+        @container actions (max-width:19rem) {
+            .wc-quick-actions a { flex-direction:column; text-align:center; gap:.35rem; padding:.6rem; overflow-wrap:anywhere }
+        }
+        @media (prefers-reduced-motion:no-preference) {
+            .wc-metric-label:is(:hover,:focus-visible) .wc-metric-arrow { transform:translate(2px,-2px) }
+        }
+        @container metrics (max-width:50rem) {
             .wc-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem }
         }
-        @container (max-width:28rem) {
+        @container metrics (max-width:28rem) {
             .wc-metrics .wc-metric { padding:.85rem; gap:.6rem }
             .wc-metric-label { font-size:.85rem; gap:.4rem }
             .wc-metric-icon { width:1.65rem; height:1.65rem }
@@ -85,28 +110,40 @@
     <nav class="wc-metrics" aria-label="Content overview">
         <div class="wc-metric-grid">
             @foreach($metrics as [$label, $section, $key, $color, $icon])
-                <a class="card wc-metric" href="{{ route('dashboard.web_curator.'.$section.'.index') }}" style="--accent-stat:{{ $color }}">
-                    <span class="wc-metric-label">
+                <div class="card wc-metric" style="--accent-stat:{{ $color }}">
+                    <a class="wc-metric-label" href="{{ route('dashboard.web_curator.'.$section.'.index') }}">
                         <span class="wc-metric-icon">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $icon }}"/></svg>
                         </span>
                         {{ $label }}
                         <svg class="wc-metric-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
-                    </span>
-                    <span class="wc-metric-value">
-                        <strong>{{ $statistics[$key] }}</strong>
-                        @if($key === 'total_posts')
-                            <small class="text-green-600">{{ $statistics['published_posts'] }} published</small>
+                    </a>
+                    <div class="wc-metric-row">
+                        <span class="wc-metric-value">
+                            <strong>{{ $statistics[$key] }}</strong>
+                            @if($key === 'total_posts')
+                                <small class="text-green-600">{{ $statistics['published_posts'] }} published</small>
+                            @endif
+                        </span>
+                        @if(in_array($section, ['posts', 'pages'], true))
+                            @php
+                                $addLabel = $section === 'posts' ? 'Add New Post' : 'Add New Page';
+                            @endphp
+                            <a class="wc-metric-add" href="{{ route('dashboard.web_curator.'.$section.'.create') }}"
+                               aria-label="{{ $addLabel }}" title="{{ $addLabel }}">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                                <span>Add New</span>
+                            </a>
                         @endif
-                    </span>
-                </a>
+                    </div>
+                </div>
             @endforeach
         </div>
     </nav>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <!-- Recent Posts - Takes 2 columns -->
-        <div class="lg:col-span-2">
+    <div class="wc-dashboard-panels grid grid-cols-1 gap-6 mb-6">
+        <!-- Recent Posts -->
+        <div class="wc-recent-posts">
             <div class="card h-full">
                 <div class="card-header flex items-center justify-between">
                     <h4 class="card-title">Recent Posts</h4>
@@ -196,158 +233,154 @@
             </div>
         </div>
 
-        <!-- Posts by Category Chart -->
-        <div class="lg:col-span-1">
-            <div class="card h-full">
-                <div class="card-header">
-                    <h4 class="card-title">Posts by Category</h4>
-                </div>
-                <div class="p-4">
-                    @if(count($postsByCategory) > 0)
-                    <div class="space-y-3">
-                        @php
-                            $total = array_sum($postsByCategory);
-                            $categoryMap = collect($categories)->keyBy('id');
-                            $sortedCategories = collect($postsByCategory)->sortDesc()->take(6);
-                        @endphp
-                        @foreach($sortedCategories as $categoryId => $count)
-                            @php
-                                $category = $categoryMap->get($categoryId);
-                                $percentage = $total > 0 ? round(($count / $total) * 100, 1) : 0;
-                                $colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-amber-500', 'bg-pink-500', 'bg-indigo-500'];
-                                $color = $colors[$loop->index % count($colors)];
-                            @endphp
-                            <div>
-                                <div class="flex items-center justify-between text-sm mb-1">
-                                    <span class="text-gray-700 truncate flex-1">{{ $category['name'] ?? 'Uncategorized' }}</span>
-                                    <span class="text-gray-600 font-medium ml-2">{{ $count }}</span>
-                                </div>
-                                <div class="w-full bg-gray-200 rounded-full h-2">
-                                    <div class="{{ $color }} h-2 rounded-full transition-all duration-300" 
-                                         style="width: {{ $percentage }}%"></div>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                    @else
-                    <div class="text-center py-8 text-gray-500">
-                        <svg class="w-12 h-12 mx-auto mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+        <!-- Quick Actions -->
+        <div class="card wc-quick-actions">
+            <div class="card-header">
+                <h4 class="card-title">Quick Actions</h4>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <a href="{{ route('dashboard.web_curator.posts.create') }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(59 130 246) 10%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(59 130 246) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                         </svg>
-                        <p class="text-sm">No category data</p>
                     </div>
-                    @endif
-                </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">New Post</span>
+                </a>
+
+                <a href="{{ route('dashboard.web_curator.pages.create') }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(34 197 94) 9%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(34 197 94) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">New Page</span>
+                </a>
+
+                <a href="{{ route('dashboard.web_curator.menus.index') }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(168 85 247) 10%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(168 85 247) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">Categories</span>
+                </a>
+
+                <a href="{{ route('dashboard.web_curator.menus.index') }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(99 102 241) 10%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(99 102 241) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">Menus</span>
+                </a>
+
+                <a href="{{ route('dashboard.web_curator.settings.index') }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(100 116 139) 10%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(100 116 139) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">Settings</span>
+                </a>
+
+                <a href="{{ route('dashboard.web_curator.media.index') }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(14 165 233) 10%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(14 165 233) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v1H3V7zm0 3h18v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7z"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">Media Library</span>
+                </a>
+
+                <a href="{{ route('dashboard.web_curator.media.index', ['tab' => 'galleries']) }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(16 185 129) 10%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(16 185 129) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">Media</span>
+                </a>
+
+                <a href="{{ route('dashboard.web_curator.entity_profile.edit') }}"
+                   class="flex items-center gap-3 rounded-xl p-3 transition-all group"
+                   style="background: color-mix(in srgb, rgb(245 158 11) 10%, var(--surface)); color: var(--text);">
+                    <div class="rounded-lg p-2 transition-colors"
+                         style="background: color-mix(in srgb, rgb(245 158 11) 14%, var(--surface));">
+                        <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                        </svg>
+                    </div>
+                    <span class="text-sm font-medium" style="color: var(--text-strong);">Profile</span>
+                </a>
             </div>
         </div>
     </div>
 
-    <!-- Quick Actions & Content Status -->
+    <!-- Posts by Category & Content Status -->
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <!-- Quick Actions -->
+        <!-- Posts by Category Chart -->
         <div class="card">
             <div class="card-header">
-                <h4 class="card-title">Quick Actions</h4>
+                <h4 class="card-title">Posts by Category</h4>
             </div>
-            <div class="">
-                <div class="grid grid-cols-2 gap-3">
-                    <a href="{{ route('dashboard.web_curator.posts.create') }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(59 130 246) 10%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(59 130 246) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                            </svg>
+            <div class="p-4">
+                @if(count($postsByCategory) > 0)
+                <div class="space-y-3">
+                    @php
+                        $total = array_sum($postsByCategory);
+                        $categoryMap = collect($categories)->keyBy('id');
+                        $sortedCategories = collect($postsByCategory)->sortDesc()->take(6);
+                    @endphp
+                    @foreach($sortedCategories as $categoryId => $count)
+                        @php
+                            $category = $categoryMap->get($categoryId);
+                            $percentage = $total > 0 ? round(($count / $total) * 100, 1) : 0;
+                            $colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-amber-500', 'bg-pink-500', 'bg-indigo-500'];
+                            $color = $colors[$loop->index % count($colors)];
+                        @endphp
+                        <div>
+                            <div class="flex items-center justify-between text-sm mb-1">
+                                <span class="text-gray-700 truncate flex-1">{{ $category['name'] ?? 'Uncategorized' }}</span>
+                                <span class="text-gray-600 font-medium ml-2">{{ $count }}</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="{{ $color }} h-2 rounded-full transition-all duration-300"
+                                     style="width: {{ $percentage }}%"></div>
+                            </div>
                         </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">New Post</span>
-                    </a>
-
-                    <a href="{{ route('dashboard.web_curator.pages.create') }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(34 197 94) 9%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(34 197 94) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">New Page</span>
-                    </a>
-
-                    <a href="{{ route('dashboard.web_curator.menus.index') }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(168 85 247) 10%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(168 85 247) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">Categories</span>
-                    </a>
-
-                    <a href="{{ route('dashboard.web_curator.menus.index') }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(99 102 241) 10%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(99 102 241) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">Menus</span>
-                    </a>
-
-                    <a href="{{ route('dashboard.web_curator.settings.index') }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(100 116 139) 10%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(100 116 139) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">Settings</span>
-                    </a>
-
-                    <a href="{{ route('dashboard.web_curator.media.index') }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(14 165 233) 10%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(14 165 233) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v1H3V7zm0 3h18v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7z"></path>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">Media Library</span>
-                    </a>
-
-                    <a href="{{ route('dashboard.web_curator.media.index', ['tab' => 'galleries']) }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(16 185 129) 10%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(16 185 129) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">Media</span>
-                    </a>
-
-                    <a href="{{ route('dashboard.web_curator.entity_profile.edit') }}"
-                       class="flex items-center gap-3 rounded-xl p-3 transition-all group"
-                       style="background: color-mix(in srgb, rgb(245 158 11) 10%, var(--surface)); color: var(--text);">
-                        <div class="rounded-lg p-2 transition-colors"
-                             style="background: color-mix(in srgb, rgb(245 158 11) 14%, var(--surface));">
-                            <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-medium" style="color: var(--text-strong);">Profile</span>
-                    </a>
+                    @endforeach
                 </div>
+                @else
+                <div class="text-center py-8 text-gray-500">
+                    <svg class="w-12 h-12 mx-auto mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    <p class="text-sm">No category data</p>
+                </div>
+                @endif
             </div>
         </div>
 

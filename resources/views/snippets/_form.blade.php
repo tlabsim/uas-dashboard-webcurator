@@ -12,13 +12,14 @@
     ];
 @endphp
 
-<form method="POST"
+<form method="POST" data-enable-quick-save="true"
       action="{{ $isEdit ? route('dashboard.web_curator.snippets.update', $snippet['id']) : route('dashboard.web_curator.snippets.store') }}"
       class="space-y-6"
       x-data="snippetWorkspace({
           mode: '{{ $isEdit ? 'edit' : 'create' }}',
           updateUrl: '{{ $isEdit ? route('dashboard.web_curator.snippets.update', $snippet['id']) : '' }}',
           initial: @js($initialSnippet),
+          tokens: @js($previewTokens ?? []),
       })"
       x-init="init()"
       @submit.prevent="{{ $isEdit ? 'submitEdit($event)' : '$event.target.submit()' }}">
@@ -87,6 +88,17 @@
             <h3 class="card-title">Snippet Workspace</h3>
         </div>
 
+        <details class="px-4 pb-4 text-sm">
+            <summary class="cursor-pointer font-semibold">Using a department introduction</summary>
+            <p class="mt-2">Put the entire section in HTML, including a &lt;style&gt; block. Use HTTPS or embedded image data. Separate CSS and JavaScript tabs are not used by this placement. The public site blocks scripts.</p>
+            <p class="mt-2">Use these placeholders for live content. Preview links are inactive and the excerpt is approximate.</p>
+            <div class="flex flex-wrap gap-2 my-3">
+                @foreach(array_keys($previewTokens ?? []) as $token)
+                    <code>{{ $token }}</code>
+                @endforeach
+            </div>
+            <p>Publish, then select the snippet in Website Appearance &gt; Layout &gt; Custom introduction. Remove the selection to restore your previous layout.</p>
+        </details>
         <div class="snippet-workspace" x-ref="workspace" :style="workspaceStyle()">
             <div class="snippet-workspace-toolbar">
                 <div class="snippet-workspace-tabs">
@@ -190,7 +202,12 @@
                                 Combined Output
                             </button>
                         </div>
-                        <button type="button" class="btn btn-outline btn-sm" @click="refreshPreview()">Refresh</button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" class="btn btn-outline btn-sm" @click="refreshPreview()">Refresh</button>
+                            <button type="button" class="btn btn-outline btn-sm gap-2" @click="refreshPreview(); window.popOutSnippet(previewDoc, form.name)">
+                                @include('web_curator::snippets._popout-label')
+                            </button>
+                        </div>
                     </div>
 
                     <div x-show="previewTab === 'preview'" class="snippet-preview-frame-wrap">
@@ -287,7 +304,7 @@
 
     <div class="flex items-center justify-between gap-3">
         <a href="{{ route('dashboard.web_curator.snippets.index') }}" class="btn btn-outline">Cancel</a>
-        <button type="submit" class="btn btn-primary gap-2" :disabled="saveBusy">
+        <button type="submit" aria-keyshortcuts="Control+S Meta+S" title="Save (Ctrl+S or Cmd+S)" class="btn btn-primary gap-2" :disabled="saveBusy">
             <svg x-show="saveBusy" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="none" class="h-5 w-5 animate-spin text-white"><g fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"><path d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13z" opacity=".2"></path><path d="M7.25.75A.75.75 0 018 0a8 8 0 018 8 .75.75 0 01-1.5 0A6.5 6.5 0 008 1.5a.75.75 0 01-.75-.75z"></path></g></svg>
             <span x-text="saveBusy ? '{{ $isEdit ? 'Saving...' : 'Creating...' }}' : '{{ $isEdit ? 'Save Changes' : 'Create Snippet' }}'"></span>
         </button>

@@ -9,6 +9,54 @@ use Illuminate\Support\Facades\Http;
 
 class SnippetController extends Controller
 {
+    use \UasDashboard\WebCurator\Concerns\InteractsWithWebApi;
+
+    private function previewTokens(Request $request): array
+    {
+        $id = $this->currentEntityScope($request);
+        if (!$id) return [];
+
+        try {
+            $entity = $this->webApiClient($request)->get($this->webApiUrl('entity'), ['entity_id' => $id])->json('data');
+        } catch (\Illuminate\Http\Client\HttpClientException $exception) {
+            report($exception);
+            return [];
+        }
+        if (!is_array($entity)) return [];
+        $cached = $entity['cachedData'] ?? $entity['cached_data'] ?? [];
+        $message = \Illuminate\Support\Str::squish(html_entity_decode(strip_tags(
+            preg_replace('~<br\\b[^>]*>|</p>~i', ' ', $entity['head_message'] ?? '')
+        )));
+        return array_map('e', [
+            '[[unit.name]]' => $cached['name'] ?? $cached['full_name'] ?? '',
+            '[[unit.logo]]' => $this->previewImage($cached['logo_url'] ?? ''),
+            '[[unit.about]]' => $entity['entity_introduction'] ?? '',
+            '[[unit.path]]' => '#',
+            '[[head.name]]' => $entity['head_info_name'] ?? '',
+            '[[head.designation]]' => $entity['head_info_designation'] ?? '',
+            '[[head.photo]]' => $this->previewImage($entity['head_info_photo_url'] ?? ''),
+            '[[head.title]]' => 'Message from the head',
+            '[[head.excerpt]]' => \Illuminate\Support\Str::limit($message, 300),
+            '[[head.url]]' => '#',
+        ]);
+    }
+
+    private function previewImage(string $url): string
+    {
+        // Local-network images can be blocked in opaque-origin preview frames.
+        if (!app()->environment('local') || !preg_match(
+            '~^https?://ims\.nstu\.local/storage/ims/(entity_logos|personnel_photos)/([\w-]+\.\w+)$~D', $url, $matches
+        )) return $url;
+
+        $root = realpath(base_path('../../uas-ims-core/storage/app/public/ims/'.$matches[1]));
+        $file = $root ? realpath($root.DIRECTORY_SEPARATOR.$matches[2]) : false;
+        if (!$file || dirname($file) !== $root || !is_file($file) || filesize($file) > 2097152) return $url;
+        $mime = mime_content_type($file);
+        if (!in_array($mime, ['image/png', 'image/jpeg', 'image/webp', 'image/avif'], true)) return $url;
+
+        return 'data:'.$mime.';base64,'.base64_encode(file_get_contents($file));
+    }
+
     public function index(Request $request)
     {
         $entityId = $request->attributes->get('current_role_scope');
@@ -87,7 +135,9 @@ class SnippetController extends Controller
                 ['path' => $request->url(), 'query' => $request->query()]
             );
 
-            return view('web_curator::snippets.index', compact('snippets', 'groups'));
+            return view('web_curator::snippets.index', compact('snippets', 'groups') + [
+                'previewTokens' => $this->previewTokens($request),
+            ]);
         } catch (\Exception $e) {
             \Log::error('Error fetching snippets', ['exception' => $e]);
             return redirect()->back()->with('error', 'Failed to load snippets.');
@@ -96,7 +146,7 @@ class SnippetController extends Controller
 
     public function create(Request $request)
     {
-        return view('web_curator::snippets.create');
+        return view('web_curator::snippets.create', ['previewTokens' => $this->previewTokens($request)]);
     }
 
     public function store(Request $request)
@@ -157,7 +207,7 @@ class SnippetController extends Controller
             return redirect()->route('dashboard.web_curator.snippets.index')->with('error', 'Snippet not found.');
         }
 
-        return view('web_curator::snippets.edit', compact('snippet'));
+        return view('web_curator::snippets.edit', compact('snippet') + ['previewTokens' => $this->previewTokens($request)]);
     }
 
     public function update(Request $request, $id)
@@ -198,6 +248,21 @@ class SnippetController extends Controller
         }
 
         return redirect()->back()->withInput()->with('error', $message);
+    }
+
+    public function publish(Request $request, int $id)
+    {
+        abort_unless($this->currentEntityScope($request), 403);
+        try {
+            $response = $this->webApiClient($request)->post($this->webApiUrl("editor/snippets/{$id}/publish"));
+            if ($response->successful() && $response->json('status') === 'success') {
+                return back()->with('success', 'Snippet published successfully.');
+            }
+        } catch (\Illuminate\Http\Client\HttpClientException $exception) {
+            report($exception);
+        }
+
+        return back()->with('error', 'Could not publish this snippet. Check its status and your permissions.');
     }
 
     public function destroy(Request $request, $id)

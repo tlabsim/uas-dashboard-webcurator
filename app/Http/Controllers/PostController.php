@@ -195,8 +195,10 @@ class PostController extends Controller
         $entitySlug = (string) $profileResponse->json('data.slug');
         $expires = now()->addMinutes(max(1, (int) config('web_curator.content_preview.ttl_minutes', 15)))->timestamp;
         $signature = ContentPreviewSignature::make($entitySlug, (int) $id, $expires);
-        $previewUrl = rtrim((string) config('web_curator.entity_web_base_url'), '/')
-            .'/'.rawurlencode($entitySlug).'/posts/'.(int) $id.'/preview?'
+        $base = (int) $entityId === config('web_curator.university_id')
+            ? rtrim(config('web_curator.university_url'), '/')
+            : rtrim((string) config('web_curator.entity_web_base_url'), '/').'/'.rawurlencode($entitySlug);
+        $previewUrl = $base.'/posts/'.(int) $id.'/preview?'
             .http_build_query(['expires' => $expires, 'signature' => $signature]);
 
         return redirect()->away($previewUrl);

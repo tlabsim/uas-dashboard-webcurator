@@ -1,14 +1,24 @@
 @extends('web_curator::layouts.default')
 
 @section('dashboard-content')
+@php
+    [$unit, $leader] = match (strtolower(trim($profile['entity_type'] ?? ''))) {
+        'faculty' => ['faculty', 'dean'],
+        'institute' => ['institute', 'director'],
+        'student club', 'club' => ['club', 'president'],
+        'hall', 'student hall', 'residential hall', 'residence hall' => ['hall', 'provost'],
+        default => [null, null],
+    };
+    $faculty = $unit === 'faculty';
+@endphp
 <div class="space-y-6" x-data="profileForm">
     <div class="page-header">
         <x-dashboard.breadcrumbs :items="[
             ['label' => 'Home', 'url' => route('dashboard.home'), 'home' => true],
             ['label' => 'Entity Profile'],
         ]" />
-        <h2 class="page-title">Entity Profile</h2>
-        <p class="text-sm text-gray-600 mt-1">Manage your entity's profile information and head details</p>
+        <h2 class="page-title">{{ ucfirst($unit ?: 'entity') }} Profile</h2>
+        <p class="help-text">{{ $unit ? "Manage the $unit introduction and the message from the $leader. Choose which sections appear under Website Appearance." : 'Manage your entity’s profile information and head details.' }}</p>
     </div>
 
     <!-- @if (session('success'))
@@ -65,7 +75,7 @@
     </div>
 
     <!-- Editable Profile Form -->
-    <form method="POST" class="flex flex-col space-y-6" action="{{ route('dashboard.web_curator.entity_profile.update') }}" data-web-curator-form @submit.prevent="validateAndSubmit">
+    <form method="POST" data-enable-quick-save="true" class="flex flex-col space-y-6" action="{{ route('dashboard.web_curator.entity_profile.update') }}" data-web-curator-form @submit.prevent="validateAndSubmit">
         @csrf
         @method('PUT')
 
@@ -76,6 +86,7 @@
             </div>
             
             <div class="space-y-6">
+                @if ($unit !== 'hall')
                 <!-- Establishment Date -->
                 <div >
                     <label for="establishment_date" class="label-base">
@@ -85,11 +96,12 @@
                         type="date" 
                         name="establishment_date" 
                         id="establishment_date" 
-                        value="{{ old('establishment_date', $profile['establishment_date']) }}"
+                        value="{{ substr((string) old('establishment_date', $profile['establishment_date']), 0, 10) }}"
                         class="input-base w-full md:w-1/2"
                     >
                     <p class="mt-1 text-xs text-gray-500">The official establishment date of your entity</p>
                 </div>
+                @endif
 
                 <!-- Slug -->
                 <div>
@@ -117,14 +129,14 @@
                 </div>
 
                 <div>
-                    <label for="entity_introduction" class="label-base">Entity Introduction</label>
+                    <label for="entity_introduction" class="label-base">{{ $unit ? 'About the '.$unit : 'Entity Introduction' }}</label>
                     <textarea
                         name="entity_introduction"
                         id="entity_introduction"
                         rows="4"
                         maxlength="2000"
                         class="textarea-base w-full"
-                        placeholder="Write a brief introduction to the entity"
+                        placeholder="{{ $faculty ? 'Introduce the faculty, its departments and areas of study.' : 'Write a brief introduction to the entity' }}"
                         x-model="entityIntroduction"
                     >{{ old('entity_introduction', $profile['entity_introduction'] ?? '') }}</textarea>
                     <div class="mt-1 flex items-center justify-between gap-3 text-xs text-gray-500">
@@ -135,13 +147,48 @@
             </div>
         </div>
 
+        @if ($unit === 'hall')
+            @include('web_curator::entity_profile.hall-stats')
+        @endif
+
+        <section class="card" aria-labelledby="card-image-title">
+            <div class="card-header"><h3 class="card-title" id="card-image-title">Directory Card Image</h3></div>
+            @if ($profile['is_new'])
+                <p class="help-text">Save this profile first to enable image uploads and the Media Library.</p>
+            @else
+                <input type="hidden" name="directory_card_image_url" :value="cardImage"
+                       value="{{ old('directory_card_image_url', $profile['directory_card_image_url']) }}">
+                <div class="directory-image-editor">
+                    <div class="directory-image-preview">
+                        <span x-show="!cardImage || cardImageFailed" x-text="cardImageFailed ? 'Preview unavailable' : 'No image selected'"></span>
+                        <template x-if="cardImage">
+                            <img :src="cardImage" x-show="!cardImageFailed" alt="Directory card preview"
+                                 x-on:load="cardImageFailed = false" x-on:error="cardImageFailed = true">
+                        </template>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <p>Shown when this entity appears in a directory card. This does not change the website hero.</p>
+                            <p class="help-text">Use a 5:3 landscape photo, ideally 1200 × 720 px. Other sizes are cropped from the center. Leave blank for the default illustration.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="btn-base btn-primary" @click="chooseCardImage(false)">Choose Image</button>
+                            <button type="button" class="btn-base btn-secondary" @click="chooseCardImage(true)">Upload Image</button>
+                            <button type="button" class="btn-base btn-secondary" x-show="cardImage" x-cloak
+                                    @click="cardImage = ''; cardImageFailed = false">Clear</button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </section>
+
         <!-- Entity Head Information Section -->
-        <div class="card">
+        <div class="card" id="faculty-dean" style="scroll-margin-top:6rem">
             <div class="card-header">
-                <h3 class="card-title">Entity Head Information</h3>
+                <h3 class="card-title">{{ $leader ? ucfirst($leader).'’s information' : 'Entity Head Information' }}</h3>
             </div>
             <p class="text-sm text-gray-600 mb-4">
-                Search for a personnel from IMS and assign them as the head of your entity. You can customize how their information appears on the website.
+                {{ $faculty ? 'Find the dean in IMS, then check the name, designation and portrait shown beside the message.' : 'Find the head of your entity in IMS. You can customize how their information appears on the website.' }}
             </p>
 
             <div class="space-y-6">
@@ -340,14 +387,14 @@
                 <!-- Head Message -->
                 <div>
                     <label class="block text-base font-medium text-gray-700 mb-2">
-                        Message from the Head
+                        {{ $leader ? 'Message from the '.$leader : 'Message from the Head' }}
                     </label>
                     @include('web_curator::partials.editor-shell', [
                         'shellId' => 'entity-head-message',
                         'fieldName' => 'head_message',
                         'initialContent' => old('head_message', $profile['head_message']),
-                        'label' => 'Head Message',
-                        'primaryPlaceholder' => 'Enter a message from the head that will be displayed on the website...',
+                        'label' => $leader ? ucfirst($leader).'’s message' : 'Head Message',
+                        'primaryPlaceholder' => $leader ? "Enter the {$leader}’s welcome message..." : 'Enter a message from the head that will be displayed on the website...',
                         'enableVisual' => false,
                         'primaryHeight' => 320,
                         'framedShell' => true,
@@ -389,7 +436,7 @@
                 Cancel
             </a>
             <button 
-                type="submit"
+                type="submit" aria-keyshortcuts="Control+S Meta+S" title="Save (Ctrl+S or Cmd+S)"
                 :disabled="loading"
                 class="btn-base btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -400,9 +447,20 @@
     </form>
 </div>
 
+@include('web_curator::partials.media-picker', [
+    'mediaType' => 'image',
+    'libraryUrl' => route('dashboard.web_curator.media.library-items'),
+    'uploadUrl' => route('dashboard.web_curator.media.upload'),
+    'uploadContext' => 'directory-card',
+])
+
 @push('styles')
 <style>
     [x-cloak] { display: none !important; }
+    .directory-image-editor { display:flex; flex-wrap:wrap; align-items:center; gap:1.5rem }
+    .directory-image-editor > :last-child { flex:1 1 20rem }
+    .directory-image-preview { position:relative; width:min(100%,16rem); aspect-ratio:5/3; display:grid; place-items:center; background:var(--surface-muted); color:var(--text-soft); border:1px solid var(--border-soft); border-radius:.75rem; overflow:hidden }
+    .directory-image-preview img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
 </style>
 @endpush
 
@@ -414,6 +472,17 @@ document.addEventListener('alpine:init', () => {
         loading: false,
         slugPreview: '{{ $profile["slug"] ?? "your-slug" }}',
         entityIntroduction: @js(old('entity_introduction', $profile['entity_introduction'] ?? '')),
+        cardImage: @js(old('directory_card_image_url', $profile['directory_card_image_url']) ?? ''),
+        cardImageFailed: false,
+        async chooseCardImage(preferUpload) {
+            const item = await window.WebCuratorMediaPicker.open({
+                title: 'Directory Card Image', mediaType: 'image', uploadContext: 'directory-card', preferUpload,
+            });
+            if (item) {
+                this.cardImageFailed = false;
+                this.cardImage = item.full_url || item.public_url || '';
+            }
+        },
         
         // Personnel search
         searchQuery: '',

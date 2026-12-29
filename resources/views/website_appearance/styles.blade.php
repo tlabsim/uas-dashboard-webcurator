@@ -1,6 +1,35 @@
 <style>
 .dashboard-page:has(.appearance-editor) { overflow:visible }
 .appearance-editor { scroll-margin-top:var(--header-height); container-type:inline-size }
+.faculty-hero-sample { position:relative; isolation:isolate; overflow:hidden; background:#0b213b; border-radius:.85rem; color:white; container-type:inline-size }
+.faculty-hero-sample > img,.faculty-hero-sample::before,.faculty-hero-sample .hero-shade { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
+.faculty-hero-sample > img { width:64%; left:auto; z-index:-2; object-fit:cover; object-position:50% 43% }
+.faculty-hero-sample[data-unit="hall"] { --banner:7,59,54 }
+.faculty-hero-sample[data-unit="club"] { --banner:51,29,48 }
+.faculty-hero-sample::before { content:""; background:linear-gradient(95deg,rgb(var(--banner,11,33,59)) 37%,rgba(var(--banner,11,33,59),.87) 46%,rgba(var(--banner,11,33,59),.14) 79%) }
+.faculty-hero-sample .hero-copy { display:flex; flex-direction:column; width:60%; gap:.7em; padding:5cqw; overflow-wrap:anywhere }
+.faculty-hero-sample strong { font-size:clamp(1.6rem,4.6cqw,3.6rem); letter-spacing:-.04em; line-height:1.1; text-wrap:balance }
+.faculty-hero-sample .faculty-mark { order:-2; align-self:start; height:clamp(2.8rem,5.6cqw,4.5rem); width:auto; max-width:min(60%,12rem); object-fit:contain; object-position:left center }
+.faculty-hero-sample .faculty-mark:not([hidden]) ~ strong { --mark-scale:.87 }
+.faculty-hero-sample[data-unit="faculty"] strong {
+    --name-scale:clamp(.64,calc(1 - (var(--title-length) - 22) * .013),1);
+    font-size:max(1.35rem,calc(clamp(2rem,4.7cqw,3.6rem) * var(--name-scale) * var(--mark-scale,1)));
+}
+.faculty-hero-sample span { font-size:clamp(1rem,2cqw,1.5rem) }
+.faculty-hero-sample span:empty { display:none }
+.faculty-control { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; overflow-wrap:anywhere }
+.faculty-control + .faculty-control { margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border-soft) }
+.faculty-control :is(select,input) { flex:none }
+.faculty-control select { width:5rem }
+.faculty-control .label-base { margin:0 }
+.faculty-control .help-text { max-width:72ch }
+.faculty-hero-sample + .help-text { margin-block:.85rem }
+@container (max-width: 38rem) {
+    .faculty-hero-sample > img { width:100% }
+    .faculty-hero-sample::before { background:linear-gradient(30deg,rgba(var(--banner,11,33,59),.98) 2%,rgba(var(--banner,11,33,59),.8) 48%,rgba(var(--banner,11,33,59),.22)) }
+    .faculty-hero-sample .hero-copy { width:100%; padding-block:4.5rem 1.5rem }
+    .faculty-control { gap:.75rem }
+}
 .appearance-toolbar,.appearance-actions,.appearance-toolbar [role=tablist] { display:flex; align-items:center; gap:.65rem }
 .appearance-toolbar { position:sticky; top:var(--header-height); z-index:15; padding:.75rem 0; justify-content:space-between; background:var(--surface-page); border-bottom:1px solid var(--border-soft) }
 .appearance-toolbar [role=tablist] { min-width:0; overflow-x:auto; gap:1.4rem }
@@ -39,6 +68,9 @@
 }
 @container (max-width: 24rem) { .notice-fields { grid-template-columns:1fr } }
 @container (max-width: 35rem) {
+    .appearance-editor .faculty-order { gap:.75rem; padding-inline:.75rem }
+    .faculty-order .order-position { display:none }
+    .faculty-order .help-text { margin-top:.2rem }
     .appearance-toolbar [role=tablist] { flex-wrap:wrap; gap:0 1rem }
     .appearance-toolbar [role=tab] { min-height:2.25rem }
     .appearance-editor :is(input,textarea,select) { scroll-margin-top:15rem }

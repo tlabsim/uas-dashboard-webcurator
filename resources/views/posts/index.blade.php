@@ -346,6 +346,7 @@
                                     {!! strip_tags(html_entity_decode($post['post_excerpt'])) !!}
                                 </p>
                             @endif
+                            @include('web_curator::posts.partials.translation-link')
                             <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
                                 <span>{{ $post['published_at'] ? \Carbon\Carbon::parse($post['published_at'])->format('M d, Y') : 'Unpublished' }}</span>
                                 @if($displayDate)
@@ -521,6 +522,7 @@
                                         {!! strip_tags(html_entity_decode($post['post_excerpt'])) !!}
                                     </div>
                                 @endif
+                                @include('web_curator::posts.partials.translation-link')
                                 @if(!empty($post['tags']))
                                     <div class="mt-1 flex flex-wrap gap-1">
                                         @foreach(array_slice(explode(',', $post['tags']), 0, 3) as $tag)

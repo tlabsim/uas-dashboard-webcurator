@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use UasDashboard\WebCurator\Http\Controllers\DashboardController;
 use UasDashboard\WebCurator\Http\Controllers\PageController;
 use UasDashboard\WebCurator\Http\Controllers\PostController;
+use UasDashboard\WebCurator\Http\Controllers\TranslationController;
 use UasDashboard\WebCurator\Http\Controllers\SnippetController;
 use UasDashboard\WebCurator\Http\Controllers\MenuController;
 use UasDashboard\WebCurator\Http\Controllers\ProfileController;
@@ -47,6 +48,11 @@ Route::middleware([
         Route::post('/posts/{id}/publish', [PostController::class, 'publish'])->whereNumber('id')->name('posts.publish');
         Route::get('/posts/{id}/preview', [PostController::class, 'preview'])->name('posts.preview');
         Route::get('/posts/{id}/edit', [PostController::class, 'edit'])->name('posts.edit');
+        Route::get('/posts/{id}/translation', [TranslationController::class, 'show'])->whereNumber('id')->name('posts.translation');
+        Route::put('/posts/{id}/translation/{language}', [TranslationController::class, 'update'])
+            ->whereNumber('id')->whereIn('language', ['en', 'bn'])->name('posts.translation.update');
+        Route::delete('/posts/{id}/translation-suggestions/{suggestion}', [TranslationController::class, 'dismiss'])
+            ->whereNumber(['id', 'suggestion'])->name('posts.translation.dismiss');
         Route::put('/posts/{id}', [PostController::class, 'update'])->name('posts.update');
         Route::put('/posts/{id}/tagged-entities', [PostController::class, 'updateTaggedEntities'])->name('posts.update-tagged-entities');
         Route::delete('/posts/{id}', [PostController::class, 'destroy'])->name('posts.destroy');
@@ -55,6 +61,7 @@ Route::middleware([
         Route::get('/snippets', [SnippetController::class, 'index'])->name('snippets.index');
         Route::get('/snippets/create', [SnippetController::class, 'create'])->name('snippets.create');
         Route::post('/snippets', [SnippetController::class, 'store'])->name('snippets.store');
+        Route::post('/snippets/{id}/publish', [SnippetController::class, 'publish'])->whereNumber('id')->name('snippets.publish');
         Route::get('/snippets/{id}/edit', [SnippetController::class, 'edit'])->name('snippets.edit');
         Route::put('/snippets/{id}', [SnippetController::class, 'update'])->name('snippets.update');
         Route::delete('/snippets/{id}', [SnippetController::class, 'destroy'])->name('snippets.destroy');

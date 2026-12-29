@@ -1,3 +1,28 @@
+// Keep snippet scripts in an opaque origin even when the preview is detached.
+window.popOutSnippet = function (source, title) {
+    const preview = window.open('', '_blank', 'popup=yes,resizable=yes,width=1200,height=800');
+    if (!preview) {
+        const message = 'Allow pop-ups for this dashboard, then try opening the preview again.';
+        if (window.toastNotifier) window.toastNotifier.show({ type: 'error', message });
+        else window.alert(message);
+        return;
+    }
+    preview.opener = null;
+    const doc = preview.document;
+    doc.title = title || 'Snippet preview';
+    const viewport = doc.createElement('meta');
+    viewport.name = 'viewport';
+    viewport.content = 'width=device-width, initial-scale=1';
+    doc.head.append(viewport);
+    const frame = doc.createElement('iframe');
+    frame.title = doc.title;
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.style.cssText = 'position:fixed;inset:0;border:0;width:100%;height:100%;background:white';
+    frame.srcdoc = source;
+    doc.body.replaceChildren(frame);
+    preview.focus();
+};
+
 const escapeHtml = (value = '') => String(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -193,7 +218,7 @@ window.snippetWorkspace = function snippetWorkspace(config = {}) {
             }
 
             this.previewDoc = getPreviewDoc({
-                html: this.form.content,
+                html: this.form.content.replace(/\[\[(?:unit|head)\.\w+\]\]/g, key => config.tokens?.[key] ?? key),
                 css: this.form.css,
                 js: this.form.js,
                 channel: this.previewChannel,

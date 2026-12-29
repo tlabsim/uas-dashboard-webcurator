@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'university_id' => (int) env('UNIVERSITY_ENTITY_ID', 1),
+    'university_url' => env('UNIVERSITY_WEB_URL', env('APP_ENV') === 'local' ? 'http://web.nstu.local' : 'https://nstu.edu.bd'),
 
     /*
     |--------------------------------------------------------------------------
@@ -54,6 +56,7 @@ return [
 
     'website_font_options' => [
         'sans' => [
+            ['key' => 'public-sans', 'label' => 'Public Sans', 'family' => "'Public Sans', ui-sans-serif, system-ui, sans-serif", 'bunny_family' => 'public-sans:400,500,600,700'],
             ['key' => 'source-sans-3', 'label' => 'Source Sans 3', 'family' => "'Source Sans 3', ui-sans-serif, system-ui, sans-serif", 'bunny_family' => 'source-sans-3:400,500,600,700'],
             ['key' => 'inter', 'label' => 'Inter', 'family' => "'Inter', ui-sans-serif, system-ui, sans-serif", 'bunny_family' => 'inter:400,500,600,700'],
             ['key' => 'instrument-sans', 'label' => 'Instrument Sans', 'family' => "'Instrument Sans', ui-sans-serif, system-ui, sans-serif", 'bunny_family' => 'instrument-sans:400,500,600,700'],
@@ -61,6 +64,7 @@ return [
         ],
         'serif' => [
             ['key' => 'source-serif-4', 'label' => 'Source Serif 4', 'family' => "'Source Serif 4', ui-serif, Georgia, serif", 'bunny_family' => 'source-serif-4:400,500,600,700'],
+            ['key' => 'plus-jakarta-sans', 'label' => 'Plus Jakarta Sans', 'family' => "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif", 'bunny_family' => 'plus-jakarta-sans:400,500,600,700'],
             ['key' => 'merriweather', 'label' => 'Merriweather', 'family' => "'Merriweather', ui-serif, Georgia, serif", 'bunny_family' => 'merriweather:400,700'],
             ['key' => 'libre-baskerville', 'label' => 'Libre Baskerville', 'family' => "'Libre Baskerville', ui-serif, Georgia, serif", 'bunny_family' => 'libre-baskerville:400,700'],
             ['key' => 'bitter', 'label' => 'Bitter', 'family' => "'Bitter', ui-serif, Georgia, serif", 'bunny_family' => 'bitter:400,500,600,700'],

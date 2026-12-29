@@ -1,4 +1,18 @@
 const SHELL_SELECTOR = '[data-editor-shell]';
+const isSaveKey = event => !event.defaultPrevented && !event.isComposing && !event.altKey && !event.shiftKey
+    && (event.ctrlKey || event.metaKey) && event.key?.toLowerCase() === 's';
+
+function saveEditor(event, form) {
+    if (!isSaveKey(event) || !form?.matches('[data-enable-quick-save="true"]')) return;
+    event.preventDefault();
+    if (event.repeat || [...document.querySelectorAll('dialog[open], [role="dialog"], .modal-overlay')]
+        .some(dialog => dialog.getClientRects().length && !dialog.contains(form))) return;
+
+    // Use the primary save action, never a reset or a separate modal form.
+    const submit = [...form.elements].find(control => control.type === 'submit' && control.getClientRects().length);
+    if (submit && !submit.disabled) form.requestSubmit(submit);
+}
+
 const FORM_SELECTOR = '[data-web-curator-form]';
 let tiptapModulesPromise = null;
 
@@ -231,10 +245,7 @@ class TinyMcePrimaryEditor {
             license_key: 'gpl',
             setup: (editor) => {
                 editor.on('keydown', (event) => {
-                    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-                        event.preventDefault();
-                        this.onShortcut();
-                    }
+                    this.onShortcut(event);
                 });
             },
         });
@@ -416,10 +427,7 @@ class TiptapPrimaryEditor {
         });
 
         this.surface?.addEventListener('keydown', (event) => {
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-                event.preventDefault();
-                this.onShortcut();
-            }
+            this.onShortcut(event);
         });
 
         this.surface?.addEventListener('click', (event) => {
@@ -970,8 +978,8 @@ class WebCuratorEditorShell {
         };
         this.debouncedVisualSync = this.debounce(() => this.syncOutputFromActive(true), 180);
         this.primaryEditor = this.primaryEditorType === 'tinymce'
-            ? new TinyMcePrimaryEditor(this, () => this.submitShortcut())
-            : new TiptapPrimaryEditor(this, () => this.submitShortcut());
+            ? new TinyMcePrimaryEditor(this, event => saveEditor(event, this.form))
+            : new TiptapPrimaryEditor(this, event => saveEditor(event, this.form));
         this.visualEditor = this.visualEditorType === 'grapesjs' ? new GrapesVisualEditor(this) : null;
     }
 
@@ -1140,16 +1148,6 @@ class WebCuratorEditorShell {
         this.syncOutputFromActive(true);
     }
 
-    submitShortcut() {
-        if (!this.form || !this.form.matches('[data-enable-quick-save="true"]')) {
-            this.form?.requestSubmit?.();
-            return;
-        }
-
-        window.WebCuratorEditors?.prepareFormSubmission(this.form, { quickSave: true }).then(() => {
-            this.form?.requestSubmit?.();
-        });
-    }
 }
 
 const registry = new WeakMap();
@@ -1185,24 +1183,11 @@ const bindFormSubmission = () => {
 
     quickSaveBindingInitialized = true;
 
-    document.addEventListener('keydown', async (event) => {
-        if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') {
-            return;
-        }
-
-        const activeElement = document.activeElement;
-        if (!(activeElement instanceof HTMLElement)) {
-            return;
-        }
-
-        const form = activeElement.closest(FORM_SELECTOR);
-        if (!(form instanceof HTMLFormElement) || form.dataset.enableQuickSave !== 'true') {
-            return;
-        }
-
-        event.preventDefault();
-        await window.WebCuratorEditors.prepareFormSubmission(form, { quickSave: true });
-        form.requestSubmit();
+    document.addEventListener('keydown', event => {
+        if (!isSaveKey(event)) return;
+        const focused = document.activeElement?.closest('form');
+        const editors = document.querySelectorAll('form[data-enable-quick-save="true"]');
+        saveEditor(event, focused || (editors.length === 1 ? editors[0] : null));
     });
 };
 

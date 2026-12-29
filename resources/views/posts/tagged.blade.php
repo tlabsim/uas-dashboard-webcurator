@@ -374,7 +374,6 @@ function getTaggedPostPreviewCss() {
 
 @php($renderedContentAssets = app(\App\Support\ModuleAssets::class)->urls('web_curator', 'rendered-content'))
 const renderedContentCssUrl = @js($renderedContentAssets['css'][0] ?? '');
-const renderedContentJsUrl = @js($renderedContentAssets['js'][0] ?? '');
 
 function buildTaggedPostPreviewDocument(post) {
     const content = decodeTaggedPostHtml(post.post_content || '<p>No content available.</p>');
@@ -386,7 +385,7 @@ function buildTaggedPostPreviewDocument(post) {
             <link rel="stylesheet" href="${renderedContentCssUrl}">
             <style>${getTaggedPostPreviewCss()}</style>
         </head>
-        <body><div class="wc-rendered-content">${content}</div><script src="${renderedContentJsUrl}"><\/script><script>window.addEventListener('load',function(){window.WebCuratorRenderedContent?.mount?.(document.querySelector('.wc-rendered-content'));});<\/script></body>
+        <body><div class="wc-rendered-content">${content}</div></body>
     </html>`;
 }
 
@@ -414,19 +413,24 @@ function openTaggedPostPreview(tagId) {
     document.getElementById('taggedPostPreviewMeta').textContent = `${category} • ${post.author || 'Unknown author'} • ${published}`;
     document.getElementById('taggedPostPreviewRaw').textContent = decodeTaggedPostHtml(post.post_content || '');
 
+    const escapeText = value => {
+        const span = document.createElement('span');
+        span.textContent = value;
+        return span.innerHTML;
+    };
     const detailsHtml = `
         <div class="grid gap-3 md:grid-cols-2">
             <div class="rounded-xl border border-[var(--border-soft)] bg-[var(--surface-raised)] p-4">
                 <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-soft)]">Source Entity</div>
-                <div class="mt-1 text-sm font-medium text-[var(--text-strong)]">${sourceEntity}</div>
+                <div class="mt-1 text-sm font-medium text-[var(--text-strong)]">${escapeText(sourceEntity)}</div>
             </div>
             <div class="rounded-xl border border-[var(--border-soft)] bg-[var(--surface-raised)] p-4">
                 <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-soft)]">Tagged Status</div>
-                <div class="mt-1 text-sm font-medium text-[var(--text-strong)]">${taggedPost.status || 'Pending'}</div>
+                <div class="mt-1 text-sm font-medium text-[var(--text-strong)]">${escapeText(taggedPost.status || 'Pending')}</div>
             </div>
             <div class="rounded-xl border border-[var(--border-soft)] bg-[var(--surface-raised)] p-4">
                 <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-soft)]">Post Status</div>
-                <div class="mt-1 text-sm font-medium text-[var(--text-strong)]">${post.post_status || 'Draft'}</div>
+                <div class="mt-1 text-sm font-medium text-[var(--text-strong)]">${escapeText(post.post_status || 'Draft')}</div>
             </div>
             <div class="rounded-xl border border-[var(--border-soft)] bg-[var(--surface-raised)] p-4">
                 <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-soft)]">Published</div>
@@ -436,13 +440,13 @@ function openTaggedPostPreview(tagId) {
         ${excerpt ? `
             <div class="mt-4 rounded-xl border border-[var(--border-soft)] bg-[var(--surface-raised)] p-4">
                 <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-soft)]">Excerpt</div>
-                <p class="mt-2 text-sm leading-6 text-[var(--text)]">${excerpt.replace(/\n/g, '<br>')}</p>
+                <p class="mt-2 text-sm leading-6 text-[var(--text)]">${escapeText(excerpt).replace(/\n/g, '<br>')}</p>
             </div>` : ''}
         <div class="mt-4 rounded-xl border border-[var(--border-soft)] bg-[var(--surface-raised)] p-4">
             <div class="text-xs font-semibold uppercase tracking-wide text-[var(--text-soft)]">Tags</div>
             <div class="mt-3 flex flex-wrap gap-2">
                 ${tags.length
-                    ? tags.map(tag => `<span class="badge badge-gray">${tag}</span>`).join('')
+                    ? tags.map(tag => `<span class="badge badge-gray">${escapeText(tag)}</span>`).join('')
                     : '<span class="text-sm text-[var(--text-soft)]">No tags</span>'}
             </div>
         </div>
@@ -450,6 +454,8 @@ function openTaggedPostPreview(tagId) {
     document.getElementById('taggedPostPreviewDetails').innerHTML = detailsHtml;
 
     const iframe = document.getElementById('taggedPostPreviewIframe');
+    iframe.setAttribute('sandbox', '');
+    iframe.referrerPolicy = 'no-referrer';
     iframe.srcdoc = buildTaggedPostPreviewDocument(post);
 
     document.getElementById('taggedPostPreviewModal').classList.remove('hidden');

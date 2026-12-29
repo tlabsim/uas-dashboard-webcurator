@@ -1645,13 +1645,13 @@
     }
 
     .snippet-preview-header {
-        @apply flex items-center justify-between gap-3 h-14 border-b px-4 text-sm font-medium lg:px-6;
+        @apply flex flex-wrap items-center justify-between gap-2 py-2 border-b px-4 text-sm font-medium lg:px-6;
         border-color: var(--border-soft);
         background: color-mix(in srgb, var(--surface-muted) 32%, transparent);
     }
 
     .snippet-preview-tabs {
-        @apply flex items-center gap-2;
+        @apply flex items-center gap-2 overflow-x-auto whitespace-nowrap;
     }
 
     .snippet-preview-tab {

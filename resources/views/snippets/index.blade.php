@@ -159,7 +159,7 @@
 
                         <button type="button"
                                 class="mt-2 line-clamp-2 text-left text-base font-semibold leading-6 text-[var(--text-strong)] transition-colors hover:text-[var(--accent)]"
-                                onclick='previewSnippet(@json($snippet))'>
+                                onclick="previewSnippet({{ (int) $snippet['id'] }})">
                             {{ $snippet['name'] }}
                         </button>
 
@@ -187,7 +187,7 @@
                 </div>
 
                 <div class="mt-3 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] pt-3">
-                        <button type="button" class="btn-icon h-8 w-8" style="border: 1.5px solid var(--border); background: var(--surface-raised); color: var(--text);" onclick='previewSnippet(@json($snippet))' title="View snippet" aria-label="View snippet">
+                        <button type="button" class="btn-icon h-8 w-8" style="border: 1.5px solid var(--border); background: var(--surface-raised); color: var(--text);" onclick="previewSnippet({{ (int) $snippet['id'] }})" title="View snippet" aria-label="View snippet">
                             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" class="h-4.5 w-4.5"><g fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12h10m0 0L14 14.75M16.75 12L14 9.25"/><path d="M2 15V9a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z"/></g></svg>
                         </button>
                         <a href="{{ route('dashboard.web_curator.snippets.edit', $snippet['id']) }}" class="btn-icon h-8 w-8" style="border: 1.5px solid var(--border); background: var(--surface-raised); color: var(--accent);" title="Edit snippet" aria-label="Edit snippet">
@@ -285,7 +285,7 @@
                             <div class="min-w-0 flex flex-col gap-2">
                                 <button type="button"
                                         class="text-left text-base font-medium text-gray-900 transition-colors hover:text-[var(--accent)]"
-                                        onclick='previewSnippet(@json($snippet))'>
+                                        onclick="previewSnippet({{ (int) $snippet['id'] }})">
                                     {{ $snippet['name'] }}
                                 </button>
                                 <div class="flex flex-wrap items-center gap-2">
@@ -320,7 +320,7 @@
                         </td>
                         <td class="px-6 py-4">
                             <div class="flex items-center justify-end gap-2">
-                                <button type="button" class="btn-icon h-10 w-10" style="border: 1.5px solid var(--border); background: var(--surface-raised); color: var(--text);" onclick='previewSnippet(@json($snippet))' title="View snippet" aria-label="View snippet">
+                                <button type="button" class="btn-icon h-10 w-10" style="border: 1.5px solid var(--border); background: var(--surface-raised); color: var(--text);" onclick="previewSnippet({{ (int) $snippet['id'] }})" title="View snippet" aria-label="View snippet">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" class="h-5 w-5"><g fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12h10m0 0L14 14.75M16.75 12L14 9.25"/><path d="M2 15V9a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z"/></g></svg>
                                 </button>
                                 <a href="{{ route('dashboard.web_curator.snippets.edit', $snippet['id']) }}" class="btn-icon h-10 w-10" style="border: 1.5px solid var(--border); background: var(--surface-raised); color: var(--accent);" title="Edit snippet" aria-label="Edit snippet">
@@ -380,13 +380,19 @@
 
 <div id="snippetPreviewModal" class="hidden fixed inset-0 z-50 bg-[var(--overlay)] p-4 lg:p-8" x-data="{ activeTab: 'preview' }">
     <div class="relative mx-auto flex h-full max-h-[calc(100vh-2rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-raised)] shadow-[var(--shadow-raised)] lg:max-h-[calc(100vh-4rem)]">
-        <div class="flex items-center justify-between p-4 lg:p-5 border-b border-[var(--border-soft)]">
-            <h3 class="text-xl font-semibold text-[var(--text-strong)]" id="snippetPreviewTitle">Snippet Preview</h3>
-            <button onclick="closeSnippetPreviewModal()" class="text-[var(--text-soft)] hover:text-[var(--text-strong)] transition-colors">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                </svg>
-            </button>
+        <div class="flex items-center justify-between gap-3 p-4 lg:p-5 border-b border-[var(--border-soft)]">
+            <h3 class="min-w-0 truncate text-xl font-semibold text-[var(--text-strong)]" id="snippetPreviewTitle">Snippet Preview</h3>
+            <div class="flex shrink-0 items-center gap-2">
+                <button type="button" class="btn-base btn-secondary h-8 gap-2 px-3 text-xs"
+                        onclick="popOutSnippet(document.getElementById('snippetPreviewFrame').srcdoc, document.getElementById('snippetPreviewTitle').textContent)">
+                    @include('web_curator::snippets._popout-label', ['label' => 'Preview'])
+                </button>
+                <button type="button" aria-label="Close preview" onclick="closeSnippetPreviewModal()" class="text-[var(--text-soft)] hover:text-[var(--text-strong)] transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
         </div>
 
         <div class="flex overflow-x-auto border-b border-[var(--border-soft)]">
@@ -398,22 +404,36 @@
 
         <div class="min-h-0 flex-1 overflow-hidden">
             <div x-show="activeTab === 'preview'" class="h-full bg-white p-0">
-                <iframe id="snippetPreviewFrame" class="h-full w-full border-0 bg-white"></iframe>
+                <iframe id="snippetPreviewFrame" title="Snippet preview" sandbox="allow-scripts" class="h-full w-full border-0 bg-white"></iframe>
             </div>
             <div x-show="activeTab === 'html'" class="snippet-preview-srcdoc h-full"><div class="snippet-srcdoc" id="snippetPreviewHtml"></div></div>
             <div x-show="activeTab === 'css'" class="snippet-preview-srcdoc h-full"><div class="snippet-srcdoc" id="snippetPreviewCss"></div></div>
             <div x-show="activeTab === 'js'" class="snippet-preview-srcdoc h-full"><div class="snippet-srcdoc" id="snippetPreviewJs"></div></div>
         </div>
 
-        <div class="flex items-center justify-end border-t border-[var(--border-soft)] px-4 py-3 lg:px-5 lg:py-3">
-            <button onclick="closeSnippetPreviewModal()" class="btn btn-outline">Close</button>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-soft)] px-4 py-3 lg:px-5">
+            <form id="snippetPublishForm" method="POST" hidden>
+                @csrf
+                <button type="submit" class="btn btn-primary gap-2">
+                    <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    <span>Publish Snippet</span>
+                </button>
+            </form>
+            <div class="ml-auto flex gap-2">
+                <a id="snippetPreviewEdit" class="btn btn-primary">Edit Snippet</a>
+                <button type="button" onclick="closeSnippetPreviewModal()" class="btn btn-outline">Close</button>
+            </div>
         </div>
     </div>
 </div>
 
 <script>
+const previewSnippets = @js($snippets->getCollection()->keyBy('id'));
+const previewTokens = @js($previewTokens ?? []);
 function buildSnippetPreviewDoc(snippet) {
-    const html = snippet.content || '';
+    const html = (snippet.content || '').replace(/\[\[(?:unit|head)\.\w+\]\]/g, key => previewTokens[key] ?? key);
     const css = snippet.css || '';
     const js = String(snippet.js || '').replace(/<\/script/gi, '<\\/script');
 
@@ -443,7 +463,23 @@ ${js}
 </html>`;
 }
 
-function previewSnippet(snippet) {
+const snippetPublishForm = document.getElementById('snippetPublishForm');
+snippetPublishForm.addEventListener('submit', event => {
+    const button = snippetPublishForm.querySelector('button');
+    const title = document.getElementById('snippetPreviewTitle').textContent;
+    if (button.disabled || !confirm(`Publish "${title}"?\n\nThis will make the snippet publicly available.`)) {
+        event.preventDefault();
+        return;
+    }
+    button.disabled = true;
+    button.querySelector('span').textContent = 'Publishing...';
+});
+
+function previewSnippet(id) {
+    const snippet = previewSnippets[id];
+    snippetPublishForm.hidden = snippet.status !== 'Draft';
+    snippetPublishForm.action = @js(route('dashboard.web_curator.snippets.publish', '__id__')).replace('__id__', snippet.id);
+    document.getElementById('snippetPreviewEdit').href = @js(route('dashboard.web_curator.snippets.edit', '__id__')).replace('__id__', snippet.id);
     document.getElementById('snippetPreviewTitle').textContent = snippet.name || 'Snippet Preview';
     document.getElementById('snippetPreviewHtml').textContent = snippet.content || '';
     document.getElementById('snippetPreviewCss').textContent = snippet.css || '';

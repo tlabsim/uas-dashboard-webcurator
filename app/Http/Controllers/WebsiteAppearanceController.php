@@ -14,6 +14,12 @@ class WebsiteAppearanceController extends Controller
 
     private const SETTINGS_GROUP = 'Website appearance';
 
+    private const HERO_KEYS = [
+        'hero_title', 'hero_subheading', 'hero_summary', 'hero_subheading_position',
+        'hero_overlay_color', 'hero_title_color', 'hero_subtitle_color',
+        'website-hero-bg-type', 'website-hero-image', 'website-hero-video',
+    ];
+
     private const REQUIRED_KEYS = [
         'accent' => 'string',
         'accent_soft' => 'string',
@@ -44,7 +50,7 @@ class WebsiteAppearanceController extends Controller
 
     private const SECTION_ORDER = [
         'spotlight' => 'Featured links',
-        'head_message' => 'Head Message',
+        'head_message' => 'About & head message',
         'academic_programs' => 'Academic Programs',
         'research' => 'Research',
         'news' => 'News',
@@ -69,7 +75,7 @@ class WebsiteAppearanceController extends Controller
                 'entity_id' => $entityId,
             ]);
 
-            $entityResponse = $this->webApiClient($request)->get($this->webApiUrl('entity'), [
+            $entityResponse = $this->webApiClient($request)->get($this->webApiUrl('entity/profile'), [
                 'entity_id' => $entityId,
             ]);
 
@@ -88,28 +94,70 @@ class WebsiteAppearanceController extends Controller
                 ->where('key_group', self::SETTINGS_GROUP)
                 ->keyBy('setting_key');
 
-            $defaults = $this->defaultAppearance($entity);
+            $templates = $this->templateOptionsForEntity($entity);
+            $community = match ($templates[0]['key'] ?? '') {
+                'hall-residence' => 'hall',
+                'club-studio' => 'club',
+                default => null,
+            };
+            $defaults = $this->defaultAppearance($entity, $community);
+            $faculty = Str::lower(trim((string) data_get($entity, 'cachedData.entity_type'))) === 'faculty';
             $values = $defaults;
 
             foreach ($appearanceSettings as $settingKey => $setting) {
                 $values[$settingKey] = data_get($setting, 'value');
             }
 
-            $templates = $this->templateOptionsForEntity($entity);
             $fontOptions = config('web_curator.website_font_options', []);
             $sectionOrder = $this->normalizeSectionOrder((string) ($values['homepage_sections_order'] ?? ''));
             $sectionOptions = self::SECTION_ORDER;
+            if ($faculty) {
+                $sectionOptions = [
+                    'head_message' => 'About & dean’s message',
+                    'spotlight' => 'Department directory',
+                ] + self::SECTION_ORDER;
+            }
+            if ((int) $entityId === config('web_curator.university_id')) {
+                $sectionOptions = array_replace($sectionOptions, [
+                    'head_message' => 'About NSTU & Vice-Chancellor',
+                    'academic_programs' => 'Study at NSTU',
+                    'news' => 'News & press releases',
+                    'events' => 'Events',
+                    'other_updates' => 'Campus life & activities',
+                    'featured_gallery' => 'Campus in pictures',
+                ]);
+            }
             $type = Str::lower(trim((string) data_get($entity, 'cachedData.entity_type', '')));
+            $introSnippets = null;
+            if (in_array($type, ['department', 'academic department', 'institute', 'school'], true)) {
+                try {
+                    $response = $this->webApiClient($request)->get($this->webApiUrl('editor/snippets'), ['summary' => 1]);
+                    if ($response->successful()) {
+                        $introSnippets = collect($response->json('data', []))->keyBy('id');
+                    }
+                } catch (\Illuminate\Http\Client\HttpClientException $exception) {
+                    report($exception);
+                }
+            }
             $priority = match ($type) {
-                'club', 'student club' => ['events', 'spotlight', 'featured_gallery'],
-                'hall', 'student hall', 'residential hall', 'residence hall' => ['spotlight', 'notices'],
-                'institute' => ['spotlight', 'research'],
+                'club', 'student club' => ['events', 'head_message', 'spotlight', 'featured_gallery'],
+                'hall', 'student hall', 'residential hall', 'residence hall' => ['spotlight', 'notices', 'head_message'],
+                'faculty' => ['head_message', 'spotlight'],
+                'department', 'academic department', 'institute', 'school' => $values['template_key'] === 'institute-focus'
+                    ? ['spotlight', 'research'] : [],
                 default => [],
             };
             if (!$appearanceSettings->has('homepage_sections_order')) {
                 $sectionOrder = array_unique(array_merge($priority, $sectionOrder));
             }
-            if ($priority && $type !== 'institute') {
+            if ($community) {
+                $sectionOptions = ($community === 'club' ? [
+                    'events' => 'Club activities', 'head_message' => 'About & president’s message',
+                    'spotlight' => 'Get involved', 'featured_gallery' => 'Featured gallery',
+                ] : [
+                    'spotlight' => 'Resident services', 'notices' => 'Resident notices',
+                    'head_message' => 'About & provost’s message',
+                ]) + $sectionOptions;
                 unset($sectionOptions['academic_programs'], $sectionOptions['research']);
             }
             $sectionOrder = array_values(array_intersect($sectionOrder, array_keys($sectionOptions)));
@@ -120,12 +168,35 @@ class WebsiteAppearanceController extends Controller
                 ->values()
                 ->all();
 
+            $heroMode = 'default';
+            if ($faculty || $community) {
+                $options = json_decode($values['site_features'] ?? '{}', true);
+                if (($options[$community ? 'community_hero' : 'faculty_hero'] ?? null) === 'custom') {
+                    $heroMode = 'custom';
+                }
+                foreach (self::HERO_KEYS as $key) {
+                    if (filled($values[$key]) && $values[$key] !== $defaults[$key]) {
+                        $heroMode = 'custom';
+                        break;
+                    }
+                }
+                foreach (['website-hero-bg-type', 'website-hero-image', 'website-hero-video', 'website-logo-on-dark', 'website-logo-on-light'] as $key) {
+                    $values[$key] = $request->old(str_replace('-', '_', $key), $values[$key]);
+                }
+            }
+
             return view('web_curator::website_appearance.edit', [
                 'entity' => $entity,
+                'faculty' => $faculty,
+                'community' => $community,
+                'heroMode' => $heroMode,
+                'appearanceDefaults' => $defaults,
                 'appearanceValues' => array_replace($values, $request->old()),
                 'templates' => $templates,
                 'fontOptions' => $fontOptions,
+                'originalFonts' => $request->old('original_fonts', \Illuminate\Support\Arr::only($values, ['default_serif_font', 'default_sans_font'])),
                 'galleries' => $galleries,
+                'introSnippets' => $introSnippets,
                 'sectionOptions' => $sectionOptions,
                 'sectionOrder' => $request->old('section_order', $sectionOrder),
                 'disabledSections' => $request->hasSession() && $request->session()->hasOldInput('section_order') ? $request->old('disabled_sections', []) : $disabledSections,
@@ -152,9 +223,23 @@ class WebsiteAppearanceController extends Controller
         }
 
         $validated = $request->validate([
+            'setup_slug' => 'sometimes|required|string|max:50|regex:/^[a-z0-9_-]+$/D',
+            'faculty_hero' => 'sometimes|required|in:default,custom',
+            'original_hero' => 'required_with:faculty_hero|in:default,custom',
+            'faculty_about' => 'sometimes|boolean',
+            'faculty_message' => 'sometimes|boolean',
+            'faculty_departments' => 'sometimes|boolean',
+            'department_layout' => 'sometimes|in:list,cards',
+            'faculty_feed_limit' => 'sometimes|integer|min:1|max:6',
+            'community_about' => 'sometimes|boolean',
+            'community_message' => 'sometimes|boolean',
+            'community_feed_limit' => 'sometimes|integer|min:1|max:6',
+            'community_url' => 'nullable|url:http,https|max:2048',
+            'community_label' => 'nullable|string|max:60',
             'template_key' => ['nullable', \Illuminate\Validation\Rule::in(array_column(config('web_curator.website_templates', []), 'key'))],
             'directory' => 'nullable|in:classic,folio,roster',
             'introduction_layout' => 'nullable|in:classic,editorial',
+            'introduction_snippet_id' => 'nullable|integer|min:1',
             'notice_enabled' => 'nullable|boolean',
             'notice_text' => 'nullable|required_if:notice_enabled,1|string|max:240',
             'notice_url' => 'nullable|url:http,https|max:1024',
@@ -167,19 +252,23 @@ class WebsiteAppearanceController extends Controller
             'links.*.detail' => 'nullable|string|max:150',
             'hero_title' => 'nullable|string|max:255',
             'hero_subheading' => 'nullable|string|max:255',
-            'hero_subheading_position' => 'required|in:auto,above,below',
+            'hero_subheading_position' => 'required_unless:faculty_hero,default|in:auto,above,below',
             'hero_summary' => 'nullable|string|max:1200',
             'hero_overlay_color' => ['nullable', 'regex:/^(rgba?\([^)]+\)|#[0-9A-Fa-f]{8}|#[0-9A-Fa-f]{6})$/'],
             'hero_title_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'hero_subtitle_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'default_serif_font' => 'nullable|string|max:100',
-            'default_sans_font' => 'nullable|string|max:100',
+            'original_fonts' => 'sometimes|array:default_serif_font,default_sans_font',
+            'original_fonts.*' => 'nullable|string|max:100',
+            'default_serif_font' => ['sometimes', 'required', \Illuminate\Validation\Rule::in(array_column(config('web_curator.website_font_options.serif'), 'key'))],
+            'default_sans_font' => ['sometimes', 'required', \Illuminate\Validation\Rule::in(array_column(config('web_curator.website_font_options.sans'), 'key'))],
             'featured_gallery_id' => 'nullable|integer|min:1',
             'website_logo_on_light' => 'nullable|string|max:2048',
             'website_logo_on_dark' => 'nullable|string|max:2048',
-            'website_hero_bg_type' => 'required|in:image,video',
+            'website_hero_bg_type' => 'required_unless:faculty_hero,default|in:image,video',
             'website_hero_image' => 'nullable|string|max:2048',
-            'website_hero_video' => 'nullable|string|max:2048',
+            'website_hero_video' => $request->input('faculty_hero') === 'custom'
+                ? 'exclude_unless:website_hero_bg_type,video|required|url:http,https|max:2048'
+                : 'nullable|string|max:2048',
             'accent' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'accent_soft' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'surface_tint' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
@@ -201,14 +290,39 @@ class WebsiteAppearanceController extends Controller
                     ->with('error', 'Failed to load existing website appearance settings.');
             }
 
+            if (isset($validated['setup_slug'])) {
+                $created = $this->webApiClient($request)->retry(1, 0, null, false)
+                    ->put($this->webApiUrl('entity/profile'), [
+                        'entity_id' => $entityId, 'slug' => $validated['setup_slug'], 'create_only' => true,
+                    ]);
+                if (!$created->successful()) {
+                    return back()->withInput()->with('error', $this->responseMessage($created, 'Could not create the website profile.'));
+                }
+            }
+
             $existingSettings = $this->settingsCollection($settingsResponse)
                 ->where('key_group', self::SETTINGS_GROUP)
                 ->keyBy('setting_key');
 
             $features = \Illuminate\Support\Arr::only($validated, [
-                'directory', 'introduction_layout', 'notice_text', 'notice_url', 'notice_from', 'notice_until', 'feature_title',
+                'directory', 'introduction_layout', 'introduction_snippet_id', 'notice_text', 'notice_url', 'notice_from', 'notice_until', 'feature_title',
             ]);
             $features['notice_enabled'] = $request->boolean('notice_enabled');
+            if (isset($validated['community_feed_limit'])) {
+                $features['community_hero'] = $validated['faculty_hero'] ?? 'default';
+                $features['community_feed_limit'] = (int) $validated['community_feed_limit'];
+                $features['community_about'] = $request->boolean('community_about', true);
+                $features['community_message'] = $request->boolean('community_message', true);
+                $features['community_url'] = $validated['community_url'] ?? null;
+                $features['community_label'] = $validated['community_label'] ?? null;
+            } elseif (isset($validated['faculty_hero'])) {
+                $features['faculty_hero'] = $validated['faculty_hero'];
+                $features['department_layout'] = $validated['department_layout'] ?? 'list';
+                foreach (['faculty_about', 'faculty_message', 'faculty_departments'] as $key) {
+                    $features[$key] = $request->boolean($key, true);
+                }
+                $features['faculty_feed_limit'] = (int) ($validated['faculty_feed_limit'] ?? 4);
+            }
             $features['links'] = collect($validated['links'] ?? [])->filter(fn ($item) => filled($item['label'] ?? null))
                 ->map(fn ($item) => \Illuminate\Support\Arr::only($item, ['label', 'url', 'detail']))->values();
 
@@ -217,7 +331,7 @@ class WebsiteAppearanceController extends Controller
                 'template_key' => trim((string) ($validated['template_key'] ?? '')),
                 'hero_title' => trim((string) ($validated['hero_title'] ?? '')),
                 'hero_subheading' => trim((string) ($validated['hero_subheading'] ?? '')),
-                'hero_subheading_position' => $validated['hero_subheading_position'],
+                'hero_subheading_position' => $validated['hero_subheading_position'] ?? 'auto',
                 'hero_summary' => trim((string) ($validated['hero_summary'] ?? '')),
                 'hero_overlay_color' => trim((string) ($validated['hero_overlay_color'] ?? '')),
                 'hero_title_color' => trim((string) ($validated['hero_title_color'] ?? '')),
@@ -227,7 +341,7 @@ class WebsiteAppearanceController extends Controller
                 'featured_gallery_id' => isset($validated['featured_gallery_id']) ? (string) $validated['featured_gallery_id'] : '',
                 'website-logo-on-light' => trim((string) ($validated['website_logo_on_light'] ?? '')),
                 'website-logo-on-dark' => trim((string) ($validated['website_logo_on_dark'] ?? '')),
-                'website-hero-bg-type' => $validated['website_hero_bg_type'],
+                'website-hero-bg-type' => $validated['website_hero_bg_type'] ?? 'image',
                 'website-hero-image' => trim((string) ($validated['website_hero_image'] ?? '')),
                 'website-hero-video' => trim((string) ($validated['website_hero_video'] ?? '')),
                 'accent' => $validated['accent'],
@@ -237,14 +351,21 @@ class WebsiteAppearanceController extends Controller
                 'homepage_sections_disabled' => json_encode(array_values(array_unique($validated['disabled_sections'] ?? []))),
             ];
 
-            foreach (self::REQUIRED_KEYS as $settingKey => $valueType) {
+            foreach (self::REQUIRED_KEYS + self::OPTIONAL_KEYS as $settingKey => $valueType) {
+                if (($validated['faculty_hero'] ?? null) === 'default' && in_array($settingKey, self::HERO_KEYS, true)) {
+                    // A save from another tab must not pin defaults or clear another editor's hero.
+                    if ($validated['original_hero'] === 'custom') {
+                        $this->deleteSettingIfPresent($request, $existingSettings->get($settingKey), $entityId);
+                    }
+                    continue;
+                }
                 $value = $payload[$settingKey] ?? '';
-                $this->upsertSetting($request, $existingSettings->get($settingKey), $entityId, $settingKey, $value, $valueType);
-            }
-
-            foreach (self::OPTIONAL_KEYS as $settingKey => $valueType) {
-                $value = $payload[$settingKey] ?? '';
-                if ($value === '') {
+                // A stale tab or an older editor must not reset typography on an unrelated save.
+                if (in_array($settingKey, ['default_serif_font', 'default_sans_font'], true)
+                    && ($value === '' || !isset($validated['original_fonts'][$settingKey]) || $validated['original_fonts'][$settingKey] === $value)) {
+                    continue;
+                }
+                if ($value === '' && (isset(self::OPTIONAL_KEYS[$settingKey]) || isset($validated['faculty_hero']))) {
                     $this->deleteSettingIfPresent($request, $existingSettings->get($settingKey), $entityId);
                     continue;
                 }
@@ -334,9 +455,10 @@ class WebsiteAppearanceController extends Controller
             ->values();
     }
 
-    protected function defaultAppearance(array $entity): array
+    protected function defaultAppearance(array $entity, ?string $community = null): array
     {
-        return [
+        $faculty = Str::lower(trim((string) data_get($entity, 'cachedData.entity_type'))) === 'faculty';
+        $defaults = [
             'template_key' => '',
             'hero_title' => (string) data_get($entity, 'cachedData.full_name', data_get($entity, 'cachedData.name', data_get($entity, 'entity_name', ''))),
             'hero_subheading' => (string) data_get($entity, 'cachedData.short_name', data_get($entity, 'entity_short_name', '')),
@@ -359,6 +481,18 @@ class WebsiteAppearanceController extends Controller
             'homepage_sections_order' => json_encode(array_keys(self::SECTION_ORDER)),
             'homepage_sections_disabled' => json_encode([]),
         ];
+        if ($community) {
+            $defaults['accent'] = $community === 'club' ? '#a63726' : '#096756';
+        }
+        if ($faculty || $community) {
+            $defaults['hero_subheading'] = data_get($entity, 'cachedData.full_name_bn') ?: data_get($entity, 'cachedData.display_name_bn', '');
+            $defaults['hero_summary'] = '';
+            $defaults['hero_overlay_color'] = 'rgba(11, 33, 59, 0.00)';
+            $defaults['hero_subtitle_color'] = $community === 'club' ? '#ffce96' : '#aeebdf';
+            $defaults['default_serif_font'] = 'plus-jakarta-sans';
+            $defaults['default_sans_font'] = 'public-sans';
+        }
+        return $defaults;
     }
 
     protected function normalizeSectionOrder(string $raw): array
@@ -448,6 +582,10 @@ class WebsiteAppearanceController extends Controller
 
         $cached['name'] = $cached['name'] ?? data_get($entity, 'entity_name', $context['entity_name']);
         $cached['short_name'] = $cached['short_name'] ?? data_get($entity, 'entity_short_name');
+        $cached['entity_type'] = trim((string) ($cached['entity_type'] ?? $entity['entity_type'] ?? ''));
+        foreach (['full_name_bn', 'description', 'logo_url'] as $field) {
+            $cached[$field] ??= $entity[$field] ?? null;
+        }
         $entity['cachedData'] = $cached;
         $entity['entity_name'] = data_get($entity, 'entity_name', $context['entity_name']);
         $entity['entity_slug'] = data_get($entity, 'slug', $context['entity_slug']);
