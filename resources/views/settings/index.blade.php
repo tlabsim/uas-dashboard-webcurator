@@ -58,10 +58,10 @@
             <p class="mt-1 text-sm text-gray-500">Click "Add New Setting" to create your first setting.</p>
         </div>
     @else
-        <div class="flex-1 gap-y-4">
+        <div class="flex flex-1 flex-col gap-6 [container-type:inline-size] [overflow-wrap:anywhere]">
         <!-- Settings Groups -->
         @foreach ($groupedSettings as $group => $settings)
-            <div class="card p-0 overflow-hidden {{ $loop->first && $loop->count === 1 ? 'flex flex-col' : '' }}">
+            <div class="card !p-0 overflow-hidden">
                 <!-- Group Header -->
                 <div 
                     class="card-header !m-0 p-4 lg:px-6 cursor-pointer transition-colors"
@@ -70,10 +70,10 @@
                     <div class="flex items-center justify-between">
                         <h3 class="card-title capitalize">
                             {{ str_replace('_', ' ', $group) }}
-                            <span class="text-sm text-gray-500 font-normal ml-2">({{ count($settings) }} settings)</span>
+                            <span class="text-sm text-gray-500 font-normal ml-2 normal-case">({{ count($settings) }} {{ Str::plural('setting', count($settings)) }})</span>
                         </h3>
                         <svg 
-                            class="w-5 h-5 text-gray-600 transition-transform"
+                            class="w-5 h-5 shrink-0 text-gray-600 transition-transform"
                             :class="{ 'rotate-180': openGroups.includes('{{ $group }}') }"
                             fill="none" 
                             viewBox="0 0 24 24" 
@@ -88,13 +88,12 @@
                 <div 
                     x-show="openGroups.includes('{{ $group }}')"
                     x-transition
-                    class="{{ $loop->first && $loop->count === 1 ? 'flex-1' : '' }}"
                 >
-                    <div class="md:hidden">
+                    <div class="[@container(min-width:44rem)]:hidden">
                         @foreach ($settings as $setting)
                             <div class="border border-[var(--border-soft)] bg-[var(--surface-raised)] p-3 {{ $loop->first ? 'border-t-0' : '' }} {{ $loop->last ? 'rounded-b-2xl' : 'border-b-0' }}">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <h4 class="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900">
+                                    <h4 class="min-w-0 flex-1 text-sm font-semibold text-gray-900">
                                         {{ $setting['setting_key'] }}
                                     </h4>
                                     <span class="badge-tint badge-tint-blue shrink-0">
@@ -148,41 +147,40 @@
                         @endforeach
                     </div>
 
-                    <div class="hidden overflow-x-auto md:block {{ $loop->first && $loop->count === 1 ? 'flex-1' : '' }}">
-                    <table class="w-full">
+                    <table class="hidden w-full table-fixed [@container(min-width:44rem)]:[display:table]">
                         <thead class="bg-[var(--surface-muted)] border-y border-[var(--border-soft)]">
                             <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-soft)] w-1/4">Setting Key</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-soft)] w-2/5">Value</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-soft)] w-1/6">Type</th>
-                                <th class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-[var(--text-soft)] w-1/6">Actions</th>
+                                <th class="pl-6 pr-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-soft)] w-1/4">Setting Key</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-soft)]">Value</th>
+                                <th class="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-soft)] w-28">Type</th>
+                                <th class="pl-3 pr-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-[var(--text-soft)] w-48">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="bg-[var(--surface-raised)] divide-y divide-[var(--border-soft)]">
                             @foreach ($settings as $setting)
                                 <tr class="transition-colors hover:bg-surface-muted-st">
-                                    <td class="px-6 py-4 align-center w-1/4">
+                                    <td class="pl-6 pr-3 py-4 align-middle">
                                         <div class="text-sm font-medium text-gray-900">{{ $setting['setting_key'] }}</div>
                                     </td>
-                                    <td class="px-6 py-4 align-center w-2/5">
+                                    <td class="px-3 py-4 align-middle">
                                         <div class="text-sm text-gray-900">
                                             @if ($setting['value_type'] === 'bool')
                                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $setting['value'] ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800' }}">
                                                     {{ $setting['value'] ? 'Enabled' : 'Disabled' }}
                                                 </span>
                                             @elseif ($setting['value_type'] === 'json')
-                                                <code class="inline-block rounded-lg bg-[var(--surface)] px-2 py-1 text-xs break-all">{{ Str::limit($setting['value'], 80) }}</code>
+                                                <code class="inline-block max-w-full rounded-lg bg-[var(--surface)] px-2 py-1 text-xs break-all">{{ Str::limit($setting['value'], 80) }}</code>
                                             @else
                                                 <span class="break-words">{{ $setting['value'] }}</span>
                                             @endif
                                         </div>
                                     </td>
-                                    <td class="px-6 py-4 align-center w-1/6">
+                                    <td class="px-3 py-4 align-middle">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-sm font-medium bg-blue-100 text-blue-800">
                                             {{ $setting['value_type'] }}
                                         </span>
                                     </td>
-                                    <td class="px-6 py-4 align-center whitespace-nowrap text-right w-1/6">
+                                    <td class="pl-3 pr-6 py-4 align-middle whitespace-nowrap text-right">
                                         <button 
                                             @click="viewSetting({{ json_encode($setting) }})"
                                             class="btn-icon mr-2"
@@ -215,7 +213,6 @@
                             @endforeach
                         </tbody>
                     </table>
-                    </div>
                 </div>
             </div>
         @endforeach

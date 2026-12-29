@@ -257,6 +257,7 @@ class TinyMcePrimaryEditor {
             this.instance.setContent(String(content || ''));
             this.instance.on('change input undo redo keyup', () => {
                 this.shell.syncOutputFromActive();
+                this.shell.changed();
             });
         }
     }
@@ -383,6 +384,7 @@ class TiptapPrimaryEditor {
             onUpdate: () => {
                 this.syncToolbar();
                 this.shell.syncOutputFromActive();
+                this.shell.changed();
             },
         });
 
@@ -775,6 +777,7 @@ class GrapesVisualEditor {
         this.setContent(content);
         this.bindUI();
         this.editor.on('update', () => {
+            if (this.shell.activeMode === 'visual') this.shell.changed();
             this.codeDirty = true;
             if (this.activePanel === 'code') {
                 this.refreshCodeTextareaDeferred();
@@ -1125,6 +1128,11 @@ class WebCuratorEditorShell {
         return this.activeMode === 'visual' ? this.visualEditor : this.primaryEditor;
     }
 
+    changed() {
+        this.form?.dispatchEvent(new Event('curator:changed'));
+        window.dispatchEvent(new Event('dashboard:editor-input'));
+    }
+
     syncOutputFromActive(forceImmediate = false) {
         if (!this.output) {
             return;
@@ -1166,7 +1174,7 @@ const initAllShells = () => {
         const shell = new WebCuratorEditorShell(element);
         registry.set(element, shell);
         element.__wcEditorShellInstance = shell;
-        shell.init();
+        shell.ready = shell.init();
     });
 };
 
@@ -1201,6 +1209,7 @@ window.WebCuratorEditors = {
         for (const shell of shells) {
             await shell.prepareForSubmit();
         }
+        form.dispatchEvent(new Event('curator:prepared'));
 
         let quickSaveInput = form.querySelector('input[name="quick_save"]');
         if (quickSave) {

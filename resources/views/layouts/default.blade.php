@@ -5,6 +5,10 @@
 @endpush
 
 @push('head-scripts')
+    @if (session('ims_user.id') && session('sso.assignment'))
+        <meta name="curator-drafts" content="{{ session('ims_user.id') }}:{{ session('sso.assignment') }}:{{ request()->attributes->get('current_role_scope') }}"
+              data-saved="{{ session('curator_saved_action') }}">
+    @endif
     @if(app()->environment('local') && request()->isSecure())
         <script>
             (() => {

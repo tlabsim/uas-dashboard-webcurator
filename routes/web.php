@@ -89,6 +89,7 @@ Route::middleware([
         Route::get('/galleries/create', [GalleryController::class, 'create'])->name('galleries.create');
         Route::post('/galleries', [GalleryController::class, 'store'])->name('galleries.store');
         Route::get('/galleries/{id}/edit', [GalleryController::class, 'edit'])->name('galleries.edit');
+        Route::get('/galleries/{id}/preview', [GalleryController::class, 'preview'])->whereNumber('id')->name('galleries.preview');
         Route::put('/galleries/{id}', [GalleryController::class, 'update'])->name('galleries.update');
         Route::delete('/galleries/{id}', [GalleryController::class, 'destroy'])->name('galleries.destroy');
 

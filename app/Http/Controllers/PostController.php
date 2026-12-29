@@ -307,6 +307,7 @@ class PostController extends Controller
             }
 
             return redirect()->route('dashboard.web_curator.posts.edit', $postId)
+                ->with('curator_saved_action', $request->getPathInfo())
                 ->with('success', $message);
         }
 

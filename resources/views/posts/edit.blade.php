@@ -1063,7 +1063,7 @@ document.addEventListener('alpine:init', () => {
 
                 const data = await response.json().catch(() => ({}));
 
-                if (!response.ok) {
+                if (!response.ok || !data.success) {
                     const validationMessage = data?.errors
                         ? Object.values(data.errors).flat()[0]
                         : null;
@@ -1074,6 +1074,7 @@ document.addEventListener('alpine:init', () => {
                 const previewUrl = @json(route('dashboard.web_curator.posts.preview', $post['id']));
                 const successMessage = `Post updated successfully. <a href="${previewUrl}" target="_blank" rel="noopener" class="underline underline-offset-2 font-medium opacity-90 hover:opacity-100">Preview post</a>`;
 
+                form.dispatchEvent(new Event('curator:saved'));
                 window.showToast?.(successMessage, 'success', {
                     duration: 4200,
                 });

@@ -178,6 +178,7 @@ class PageController extends Controller
         if ($response->successful()) {
             \Log::info('Page created successfully', ['page_id' => $response->json()['data']['id'] ?? null]);
             return redirect()->route('dashboard.web_curator.pages.index')
+                ->with('curator_saved_action', $request->getPathInfo())
                 ->with('success', 'Page created successfully.' . 
                     ($validated['is_menu'] ? ' This page will appear in the navigation menu.' : ''));
         }

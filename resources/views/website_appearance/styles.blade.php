@@ -57,6 +57,18 @@
 .sketch-introduction_layout-classic i { width:38%; background:repeating-linear-gradient(var(--text-soft) 0 3px, transparent 3px 10px) }
 .sketch-introduction_layout-classic i:nth-child(2) { background:var(--accent) }
 .design-sketch[class*=introduction] i:last-child { display:none }
+.gallery-picker { margin-top:.4rem; gap:.75rem; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.gallery-picker .design-sketch { gap:.3rem; align-items:center; color:var(--text-soft) }
+.gallery-picker label:has(:checked) .design-sketch { color:var(--accent) }
+.gallery-picker i { height:100%; width:27%; border-radius:.2rem; background:currentColor }
+.sketch-gallery-slider i:first-child,.sketch-gallery-slider i:last-child { width:7%; height:66%; opacity:.3 }
+.sketch-gallery-slider i:nth-child(2) { width:62% }
+.sketch-gallery-grid-row i { height:55% }
+.sketch-gallery-grid i,.sketch-gallery-masonry i { --split:50%; background:linear-gradient(currentColor calc(var(--split) - 2px), transparent 0 calc(var(--split) + 2px), currentColor 0) }
+.sketch-gallery-masonry i:first-child { --split:66% }
+.sketch-gallery-masonry i:nth-child(2) { --split:34% }
+@container (max-width: 61rem) { .gallery-picker { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@container (max-width: 30rem) { .gallery-picker { grid-template-columns:1fr } }
 .sketch-introduction_layout-editorial i:first-child { border:0 }
 @container (max-width: 57rem) {
     .appearance-toolbar { flex-direction:column-reverse; align-items:stretch; gap:.25rem; padding-bottom:0 }

@@ -570,8 +570,9 @@ document.addEventListener('alpine:init', () => {
             this.isSubmitting = true;
 
             try {
-                await window.WebCuratorEditors.prepareFormSubmission(event.currentTarget);
-                event.currentTarget.submit();
+                const form = event.currentTarget;
+                await window.WebCuratorEditors.prepareFormSubmission(form);
+                form.submit();
             } catch (error) {
                 this.isSubmitting = false;
                 alert(error?.message || 'Failed to prepare the page for submission.');

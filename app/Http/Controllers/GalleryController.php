@@ -54,6 +54,33 @@ class GalleryController extends Controller
             ->withInput();
     }
 
+    public function preview(Request $request, int $id)
+    {
+        $response = $this->webApiClient($request)->get($this->webApiUrl("editor/galleries/{$id}"));
+        abort_unless($response->successful(), $response->notFound() ? 404 : 502);
+        $gallery = $response->json('data');
+        abort_unless(($gallery['owner_entity_id'] ?? 0) === $this->currentEntityScope($request), 403);
+
+        $items = collect($gallery['items'] ?? []);
+        if ($items->isEmpty() && !empty($gallery['cover_media_item'])) {
+            $items->push(['media_item' => $gallery['cover_media_item']]);
+        }
+        $photos = $items->map(function ($item) {
+            $media = $item['media_item'] ?? [];
+            if (($media['media_type'] ?? '') !== 'image' || empty($media['full_url'])) {
+                return null;
+            }
+
+            return [
+                'url' => $media['full_url'],
+                'thumbnail' => ($media['thumbnail_full_url'] ?? null) ?: $media['full_url'],
+                'alt' => $item['effective_alt_text'] ?? $item['effective_caption'] ?? $media['alt_text'] ?? $media['title'] ?? '',
+            ];
+        })->filter()->values();
+
+        return response()->json(['photos' => $photos])->header('Cache-Control', 'private, no-store');
+    }
+
     public function edit(Request $request, int $id)
     {
         return redirect()->route('dashboard.web_curator.media.index', [

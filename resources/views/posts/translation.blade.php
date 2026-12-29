@@ -274,6 +274,7 @@
             const data = await submit(form.action, { method: 'POST', body });
             if (!data.revision) throw new Error('Save not confirmed. Please reload.');
             form.elements.revision.value = data.revision;
+            form.dispatchEvent(new Event('curator:saved'));
             document.getElementById('translation-info')?.remove();
             const status = document.getElementById('translation-status');
             status.textContent = 'Reviewed';

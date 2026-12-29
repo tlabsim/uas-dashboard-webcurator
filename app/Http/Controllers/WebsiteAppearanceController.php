@@ -42,6 +42,7 @@ class WebsiteAppearanceController extends Controller
         'default_serif_font' => 'string',
         'default_sans_font' => 'string',
         'featured_gallery_id' => 'string',
+        'homepage_galleries' => 'json',
         'website-logo-on-light' => 'string',
         'website-logo-on-dark' => 'string',
         'website-hero-image' => 'string',
@@ -160,11 +161,48 @@ class WebsiteAppearanceController extends Controller
                 ]) + $sectionOptions;
                 unset($sectionOptions['academic_programs'], $sectionOptions['research']);
             }
-            $sectionOrder = array_values(array_intersect($sectionOrder, array_keys($sectionOptions)));
+            $gallerySections = $values['homepage_galleries'] ?? null;
+            if (is_string($gallerySections)) {
+                $gallerySections = json_decode($gallerySections, true);
+            }
+            if (!is_array($gallerySections) || (int) $entityId === config('web_curator.university_id')) {
+                $gallerySections = ['featured_gallery' => [
+                    'id' => $values['featured_gallery_id'], 'heading' => '', 'view' => 'slider',
+                ]];
+            }
+            if ($request->old('gallery_editor')) {
+                $gallerySections = $request->old('homepage_galleries', []);
+            }
+            $gallerySections = collect($gallerySections)
+                ->filter(fn ($entry, $key) => is_array($entry) && preg_match('/^(featured_gallery|gallery_[0-9]+)$/D', $key))
+                ->map(fn ($entry) => [
+                    'id' => (string) ($entry['id'] ?? ''),
+                    'heading' => (string) ($entry['heading'] ?? ''),
+                    'description' => (string) ($entry['description'] ?? ''),
+                    'view' => in_array($entry['view'] ?? '', ['slider', 'grid-row', 'grid', 'masonry'], true) ? $entry['view'] : 'slider',
+                ])->all();
+            unset($sectionOptions['featured_gallery']);
+            $sectionOrder = array_values(array_intersect(array_unique(array_merge($sectionOrder, array_keys($gallerySections))),
+                array_keys($sectionOptions + $gallerySections)));
             $disabledSections = $this->normalizeSectionState((string) ($values['homepage_sections_disabled'] ?? ''));
             $galleries = collect(data_get($this->responseData($galleriesResponse, []), 'data', $this->responseData($galleriesResponse, [])))
-                ->filter(fn ($gallery) => is_array($gallery) || is_object($gallery))
-                ->map(fn ($gallery) => (array) $gallery)
+                ->filter(fn ($gallery) => data_get($gallery, 'id'))
+                ->map(function ($gallery) {
+                    $id = data_get($gallery, 'id');
+                    $status = data_get($gallery, 'gallery_status');
+                    $publishedAt = strtotime(data_get($gallery, 'published_at') ?? '');
+                    $live = $status === 'Published' && $publishedAt && $publishedAt <= now()->timestamp;
+
+                    return [
+                        'id' => $id,
+                        'title' => data_get($gallery, 'title') ?: 'Untitled gallery',
+                        'status' => $status === 'Published' && !$live ? 'Scheduled' : $status,
+                        'live' => $live,
+                        'featuredAt' => $live && data_get($gallery, 'is_featured') ? $publishedAt : null,
+                        'editUrl' => route('dashboard.web_curator.galleries.edit', $id),
+                        'previewUrl' => route('dashboard.web_curator.galleries.preview', $id),
+                    ];
+                })
                 ->values()
                 ->all();
 
@@ -196,6 +234,7 @@ class WebsiteAppearanceController extends Controller
                 'fontOptions' => $fontOptions,
                 'originalFonts' => $request->old('original_fonts', \Illuminate\Support\Arr::only($values, ['default_serif_font', 'default_sans_font'])),
                 'galleries' => $galleries,
+                'gallerySections' => $gallerySections,
                 'introSnippets' => $introSnippets,
                 'sectionOptions' => $sectionOptions,
                 'sectionOrder' => $request->old('section_order', $sectionOrder),
@@ -262,6 +301,13 @@ class WebsiteAppearanceController extends Controller
             'default_serif_font' => ['sometimes', 'required', \Illuminate\Validation\Rule::in(array_column(config('web_curator.website_font_options.serif'), 'key'))],
             'default_sans_font' => ['sometimes', 'required', \Illuminate\Validation\Rule::in(array_column(config('web_curator.website_font_options.sans'), 'key'))],
             'featured_gallery_id' => 'nullable|integer|min:1',
+            'gallery_editor' => 'sometimes|accepted',
+            'homepage_galleries' => 'sometimes|array',
+            'homepage_galleries.*' => 'array:id,heading,description,view',
+            'homepage_galleries.*.id' => 'present|nullable|integer|min:1',
+            'homepage_galleries.*.heading' => 'nullable|string|max:120',
+            'homepage_galleries.*.description' => 'nullable|string|max:300',
+            'homepage_galleries.*.view' => 'required|in:slider,grid-row,grid,masonry',
             'website_logo_on_light' => 'nullable|string|max:2048',
             'website_logo_on_dark' => 'nullable|string|max:2048',
             'website_hero_bg_type' => 'required_unless:faculty_hero,default|in:image,video',
@@ -273,10 +319,18 @@ class WebsiteAppearanceController extends Controller
             'accent_soft' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'surface_tint' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'section_order' => 'required|array|min:1',
-            'section_order.*' => 'required|string|in:' . implode(',', array_keys(self::SECTION_ORDER)),
+            'section_order.*' => ['required', 'string', 'distinct', 'regex:/^('.implode('|', array_keys(self::SECTION_ORDER)).'|gallery_[0-9]+)$/D'],
             'disabled_sections' => 'nullable|array',
-            'disabled_sections.*' => 'required|string|in:' . implode(',', array_keys(self::SECTION_ORDER)),
+            'disabled_sections.*' => 'required|string|in_array:section_order.*',
         ]);
+
+        $gallerySections = $validated['homepage_galleries'] ?? [];
+        if (isset($validated['gallery_editor'])) {
+            $galleryKeys = array_filter($validated['section_order'], fn ($key) => $key === 'featured_gallery' || str_starts_with($key, 'gallery_'));
+            if (array_diff($galleryKeys, array_keys($gallerySections)) || array_diff(array_keys($gallerySections), $galleryKeys)) {
+                return back()->withInput()->withErrors(['section_order' => 'Check the gallery sections and try again.']);
+            }
+        }
 
         try {
             $settingsResponse = $this->webApiClient($request)->get($this->webApiUrl('editor/entity/settings'), [
@@ -339,6 +393,7 @@ class WebsiteAppearanceController extends Controller
                 'default_serif_font' => trim((string) ($validated['default_serif_font'] ?? '')),
                 'default_sans_font' => trim((string) ($validated['default_sans_font'] ?? '')),
                 'featured_gallery_id' => isset($validated['featured_gallery_id']) ? (string) $validated['featured_gallery_id'] : '',
+                'homepage_galleries' => json_encode($gallerySections, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                 'website-logo-on-light' => trim((string) ($validated['website_logo_on_light'] ?? '')),
                 'website-logo-on-dark' => trim((string) ($validated['website_logo_on_dark'] ?? '')),
                 'website-hero-bg-type' => $validated['website_hero_bg_type'] ?? 'image',
@@ -352,6 +407,10 @@ class WebsiteAppearanceController extends Controller
             ];
 
             foreach (self::REQUIRED_KEYS + self::OPTIONAL_KEYS as $settingKey => $valueType) {
+                if (($settingKey === 'homepage_galleries' && !isset($validated['gallery_editor']))
+                    || ($settingKey === 'featured_gallery_id' && !array_key_exists($settingKey, $validated))) {
+                    continue;
+                }
                 if (($validated['faculty_hero'] ?? null) === 'default' && in_array($settingKey, self::HERO_KEYS, true)) {
                     // A save from another tab must not pin defaults or clear another editor's hero.
                     if ($validated['original_hero'] === 'custom') {
@@ -505,7 +564,7 @@ class WebsiteAppearanceController extends Controller
         $values = is_array($decoded) ? $decoded : array_map('trim', explode(',', $raw));
 
         $order = collect($values)
-            ->filter(fn ($value) => array_key_exists($value, self::SECTION_ORDER))
+            ->filter(fn ($value) => is_string($value) && (isset(self::SECTION_ORDER[$value]) || preg_match('/^gallery_[0-9]+$/D', $value)))
             ->unique()
             ->values();
 
@@ -540,7 +599,7 @@ class WebsiteAppearanceController extends Controller
         $values = is_array($decoded) ? $decoded : array_map('trim', explode(',', $raw));
 
         return collect($values)
-            ->filter(fn ($value) => array_key_exists($value, self::SECTION_ORDER))
+            ->filter(fn ($value) => is_string($value) && (isset(self::SECTION_ORDER[$value]) || preg_match('/^gallery_[0-9]+$/D', $value)))
             ->unique()
             ->values()
             ->all();

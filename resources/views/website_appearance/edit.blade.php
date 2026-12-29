@@ -57,6 +57,7 @@
         templates: @js($templates),
         fontOptions: @js($fontOptions),
         galleries: @js($galleries),
+        gallerySections: @js((object) $gallerySections),
         sectionOptions: @js($sectionOptions),
         sectionOrder: @js($sectionOrder),
         disabledSections: @js($disabledSections),
@@ -172,7 +173,9 @@
 
                 <div class="grid gap-5 md:grid-cols-2">
                     @foreach (['serif' => 'Display Font', 'sans' => 'Default Sans-Serif Font'] as $group => $label)
-                        @php($field = "default_{$group}_font")
+                        @php
+                            $field = "default_{$group}_font";
+                        @endphp
                         <div>
                             <label for="{{ $field }}" class="label-base">{{ $label }}</label>
                             <input type="hidden" name="original_fonts[{{ $field }}]" value="{{ $originalFonts[$field] ?? $appearanceValues[$field] }}">
@@ -495,6 +498,17 @@
         </div>
         </section>
         <section id="panel-sections" role="tabpanel" aria-labelledby="tab-sections" data-panel="sections" x-show="tab === 'sections'" x-cloak class="space-y-5">
+        @unless ($university)
+            <input type="hidden" name="gallery_editor" value="1">
+            <template x-for="(block, key) in gallerySections" :key="key">
+                <div hidden>
+                    <input type="hidden" :name="'homepage_galleries[' + key + '][id]'" :value="block.id">
+                    <input type="hidden" :name="'homepage_galleries[' + key + '][heading]'" :value="block.heading">
+                    <input type="hidden" :name="'homepage_galleries[' + key + '][description]'" :value="block.description">
+                    <input type="hidden" :name="'homepage_galleries[' + key + '][view]'" :value="block.view">
+                </div>
+            </template>
+        @endunless
         <div class="card">
             <div class="card-header flex items-center justify-between gap-3">
                 <h3 class="card-title">Homepage sections</h3>
@@ -525,7 +539,10 @@
                         <div class="order-position flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-sm font-semibold text-[var(--text-soft)]" x-text="index + 1"></div>
 
                         <div class="min-w-0 flex-1">
-                            <p class="font-semibold text-[var(--text-strong)]" x-text="sectionOptions[sectionKey]"></p>
+                            <p class="font-semibold text-[var(--text-strong)] break-words" x-text="sectionLabel(sectionKey)"></p>
+                            <template x-if="gallerySections[sectionKey]">
+                                <p class="help-text" x-text="gallerySummary(gallerySections[sectionKey])"></p>
+                            </template>
                             @if ($faculty)
                                 <p class="help-text" x-show="['research','events'].includes(sectionKey)">Includes research and events from departments automatically</p>
                                 <p class="help-text" x-show="['news','notices'].includes(sectionKey)">Only faculty posts and posts with an approved faculty tag</p>
@@ -536,11 +553,13 @@
                             @endif
                         </div>
 
+                        <button type="button" class="text-sm font-medium text-[var(--accent)] hover:underline"
+                                x-show="gallerySections[sectionKey]" @click="configureGallery(sectionKey)">Configure</button>
                         <label class="shrink-0">
                             <input
                                 type="checkbox"
                                 class="toggle-switch"
-                                :aria-label="sectionOptions[sectionKey]"
+                                :aria-label="sectionLabel(sectionKey)"
                                 :checked="!isSectionDisabled(sectionKey)"
                                 @change="toggleSection(sectionKey)"
                             >
@@ -548,26 +567,102 @@
                     </div>
                 </template>
             </div>
+            @unless ($university)
+                <button type="button" class="btn-base btn-secondary btn-sm mt-4" @click="addGallery()">+ Add gallery section</button>
+            @endunless
         </div>
-        <div class="card" x-show="!isSectionDisabled('featured_gallery')" x-cloak>
-            <div class="card-header">
-                <h3 class="card-title">Featured Gallery</h3>
+        <div class="card min-w-0" x-ref="galleryEditor" x-show="activeGalleryKey" x-cloak>
+            <div class="card-header flex flex-wrap items-center justify-between gap-3">
+                <h3 class="card-title">Gallery section <span x-text="sectionOrder.indexOf(activeGalleryKey) + 1"></span></h3>
+                @unless ($university)
+                    <button type="button" class="text-sm font-medium text-red-700 hover:underline" @click="removeGallery()">Remove section</button>
+                @endunless
             </div>
 
             <div class="space-y-3">
                 <div>
                     <label for="featured_gallery_id" class="label-base">Gallery</label>
-                    <select name="featured_gallery_id" id="featured_gallery_id" x-model="form.featured_gallery_id" class="select-base w-full">
+                    <select @if($university) name="featured_gallery_id" @endif id="featured_gallery_id" x-model="activeGallery.id" class="select-base w-full">
                         <option value="">Use auto-selected featured gallery</option>
-                        <template x-for="gallery in galleries" :key="gallery.id">
-                            <option :value="String(gallery.id)" x-text="galleryOptionLabel(gallery)"></option>
-                        </template>
+                        @foreach ($galleries as $gallery)
+                            <option value="{{ $gallery['id'] }}">{{ $gallery['title'] }} ({{ $gallery['status'] }})</option>
+                        @endforeach
                     </select>
                 </div>
-                <p class="text-sm text-[var(--text-soft)]">
-                    Choose a specific gallery for the homepage. Leave empty to use the currently featured public gallery.
+                <p class="text-sm text-[var(--text-soft)]" x-show="!activeGallery.id">
+                    Automatically uses the most recently published gallery marked as featured.
                 </p>
+                <p x-show="selectedGallery && !selectedGallery.live" role="status"
+                   class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <strong>Unpublished gallery.</strong> This preview is not visible on the homepage until the gallery is published.
+                </p>
+                <div class="min-w-0 space-y-2 text-sm text-[var(--text-soft)]" aria-live="polite">
+                    <p x-show="!selectedGallery" x-text="activeGallery.id ? 'The selected gallery is unavailable.' : 'No published gallery is marked as featured.'"></p>
+                    <p x-show="previewState === 'loading'">Loading photos…</p>
+                    <p x-show="previewState === 'error'">
+                        Could not load the preview.
+                        <button type="button" class="underline" @click="loadGalleryPreview(galleryPreviewUrl)">Try again</button>
+                    </p>
+                    <p x-show="previewState === 'ready' && !galleryPhotos.length">No photos to show. Add images in the gallery editor.</p>
+                    <div x-show="galleryPhotos.length" class="space-y-2" style="container-type:inline-size">
+                        <p><strong x-text="selectedGallery?.title"></strong> &middot; <span x-text="galleryPhotos.length + (galleryPhotos.length === 1 ? ' photo' : ' photos')"></span></p>
+                        <div class="flex gap-2 overflow-x-auto pb-2" tabindex="0" role="group" aria-label="Gallery photos">
+                            <template x-for="(photo, index) in galleryPhotos" :key="index + photo.url">
+                                <img :src="photo.thumbnail" :alt="photo.alt || 'Photo ' + (index + 1)" :title="photo.alt"
+                                     x-on:error.once="$el.src = photo.url" loading="lazy" class="h-20 w-28 shrink-0 rounded-lg object-cover">
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                <a x-show="selectedGallery" :href="selectedGallery?.editUrl" target="_blank" rel="noopener"
+                   class="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline">
+                    Edit gallery
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>
+                </a>
             </div>
+            @unless ($university)
+            <div class="mt-5 space-y-5 border-t border-[var(--border-soft)] pt-5">
+                <div>
+                    <label for="featured_gallery_heading" class="label-base">Gallery heading</label>
+                    <input id="featured_gallery_heading" x-model="activeGallery.heading" class="input-base w-full" maxlength="120"
+                           placeholder="Featured gallery" aria-describedby="gallery-heading-help">
+                    <p id="gallery-heading-help" class="mt-2 text-sm text-[var(--text-soft)]">
+                        Visitors see this heading, not the gallery name. Leave blank to use “Featured gallery”.
+                    </p>
+                </div>
+                <div>
+                    <div class="flex items-baseline justify-between gap-2">
+                        <label for="featured_gallery_description" class="label-base">Description (optional)</label>
+                        <span id="gallery-description-count" class="text-sm text-[var(--text-soft)]"
+                              x-text="(activeGallery.description || '').length + ' / 300'"></span>
+                    </div>
+                    <textarea id="featured_gallery_description" class="textarea-base w-full" rows="3" maxlength="300"
+                              x-model="activeGallery.description" aria-describedby="gallery-description-count"
+                              placeholder="Add a short introduction below the gallery heading."></textarea>
+                </div>
+                <fieldset>
+                    <legend class="label-base">View mode</legend>
+                    @php
+                        $galleryModes = [
+                            'slider' => ['Slider', 'One photo at a time with playback controls.'],
+                            'grid-row' => ['Grid (single row)', 'Advances one photo every 4 seconds when the row overflows.'],
+                            'grid' => ['Grid (multi row)', 'Evenly sized photos in rows.'],
+                            'masonry' => ['Masonry', 'Stacked photos with their original proportions.'],
+                        ];
+                    @endphp
+                    <div class="design-picker gallery-picker">
+                        @foreach ($galleryModes as $mode => [$label, $description])
+                            <label>
+                                <span class="design-sketch sketch-gallery-{{ $mode }}" aria-hidden="true"><i></i><i></i><i></i></span>
+                                <input type="radio" name="gallery_layout_picker" value="{{ $mode }}" x-model="activeGallery.view">
+                                {{ $label }}
+                                <small>{{ $description }}</small>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+            </div>
+            @endunless
         </div>
         </section>
         <section id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" data-panel="updates" x-show="tab === 'updates'" x-cloak class="space-y-5">
@@ -679,6 +774,10 @@
             templates: Array.isArray(config.templates) ? config.templates : [],
             fontOptions: config.fontOptions || {},
             galleries: Array.isArray(config.galleries) ? config.galleries : [],
+            gallerySections: config.gallerySections,
+            activeGalleryKey: config.sectionOrder.find(key => config.gallerySections[key]) || '',
+            galleryPhotos: [],
+            previewState: '',
             sectionOptions: config.sectionOptions || {},
             defaults,
             form: {
@@ -693,7 +792,6 @@
                 hero_subtitle_color: config.initial.hero_subtitle_color || '#e2e8f0',
                 default_serif_font: config.initial.default_serif_font || 'source-serif-4',
                 default_sans_font: config.initial.default_sans_font || 'source-sans-3',
-                featured_gallery_id: config.initial.featured_gallery_id ? String(config.initial.featured_gallery_id) : '',
                 website_logo_on_light: config.initial['website-logo-on-light'] || '',
                 website_logo_on_dark: config.initial['website-logo-on-dark'] || '',
                 website_hero_bg_type: config.initial['website-hero-bg-type'] || 'image',
@@ -781,6 +879,8 @@
                 this.headerObserver?.disconnect();
             },
             init() {
+                this.$watch('galleryPreviewUrl', url => this.loadGalleryPreview(url));
+                this.loadGalleryPreview(this.galleryPreviewUrl);
                 const header = document.querySelector('.dashboard-topbar');
                 if (header) {
                     this.headerObserver = new ResizeObserver(() => {
@@ -836,9 +936,74 @@
                 return options.find((font) => font.key === key)?.family || '';
             },
 
-            galleryOptionLabel(gallery) {
-                const status = gallery.gallery_status ? ` (${gallery.gallery_status})` : '';
-                return `${gallery.title || 'Untitled gallery'}${status}`;
+            sectionLabel(key) {
+                return this.sectionOptions[key] || this.gallerySections[key]?.heading?.trim() || 'Featured gallery';
+            },
+
+            gallerySummary(block) {
+                const gallery = this.galleryFor(block);
+                const layout = { slider: 'Slider', 'grid-row': 'Single row', grid: 'Multi row', masonry: 'Masonry' };
+                return [gallery?.title || (block.id ? 'Unavailable' : 'Automatic'), layout[block.view],
+                    gallery && !gallery.live ? 'Unpublished' : ''].filter(Boolean).join(' · ');
+            },
+
+            addGallery() {
+                const key = 'gallery_' + Date.now();
+                const unused = this.galleries.find(g => !Object.values(this.gallerySections).some(block => this.galleryFor(block)?.id === g.id));
+                this.gallerySections[key] = { id: String(unused?.id ?? ''), heading: '', description: '', view: 'slider' };
+                this.sectionOrder.push(key);
+                this.configureGallery(key);
+            },
+
+            configureGallery(key) {
+                this.activeGalleryKey = key;
+                this.$nextTick(() => {
+                    this.$refs.galleryEditor.scrollIntoView({ block: 'center' });
+                    document.getElementById('featured_gallery_id').focus({ preventScroll: true });
+                });
+            },
+
+            removeGallery() {
+                if (!confirm('Remove this section from the homepage? The gallery stays in the Media Library.')) return;
+                const key = this.activeGalleryKey;
+                this.sectionOrder = this.sectionOrder.filter(k => k !== key);
+                this.disabledSections = this.disabledSections.filter(k => k !== key);
+                delete this.gallerySections[key];
+                this.activeGalleryKey = this.sectionOrder.find(k => this.gallerySections[k]) || '';
+            },
+
+            get activeGallery() {
+                return this.gallerySections[this.activeGalleryKey] || {};
+            },
+
+            galleryFor(block) {
+                if (block.id) return this.galleries.find(g => String(g.id) === block.id);
+                return this.galleries.filter(g => g.featuredAt).sort((a, b) => b.featuredAt - a.featuredAt)[0];
+            },
+
+            get selectedGallery() {
+                return this.activeGalleryKey ? this.galleryFor(this.activeGallery) : null;
+            },
+
+            get galleryPreviewUrl() {
+                return this.tab === 'sections' ? this.selectedGallery?.previewUrl : null;
+            },
+
+            async loadGalleryPreview(url) {
+                this.galleryPhotos = [];
+                this.previewState = url ? 'loading' : '';
+                if (!url) return;
+
+                try {
+                    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+                    if (!response.ok) throw new Error('Preview unavailable');
+                    const { photos } = await response.json();
+                    if (url !== this.galleryPreviewUrl) return;
+                    this.galleryPhotos = photos;
+                    this.previewState = 'ready';
+                } catch {
+                    if (url === this.galleryPreviewUrl) this.previewState = 'error';
+                }
             },
 
             moveSection(index, delta) {
@@ -854,7 +1019,7 @@
             },
 
             resetSections() {
-                this.sectionOrder = Object.keys(this.sectionOptions || {});
+                this.sectionOrder = [...Object.keys(this.sectionOptions), ...Object.keys(this.gallerySections)];
                 this.disabledSections = [];
             },
 
