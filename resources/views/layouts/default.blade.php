@@ -38,13 +38,16 @@
     <div
         x-show="sidebarOpen"
         x-transition.opacity
+        style="display: none;"
         class="dashboard-sidebar-backdrop lg:hidden"
         @click="closeSidebar()"
     ></div>
 
     <aside
+        id="dashboard-navigation"
         class="dashboard-sidebar"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+        :class="{ 'is-open': sidebarOpen }"
+        @keydown.escape.window="if (sidebarOpen) closeSidebar()"
     >
         @include('web_curator::partials.sidebar')
     </aside>

@@ -300,10 +300,6 @@
                             </template>
 
                             {{-- Link icon --}}
-                            <template x-if="templateLinks[category.id]">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700"
-                                      title="Added by the website template. You can edit, reorder or hide this link.">Template</span>
-                            </template>
                             <template x-if="category.link_url">
                                 <i class="bi bi-link text-blue-600"></i>
                             </template>
