@@ -49,8 +49,9 @@ return [
         ],
         [
             'key' => 'club-studio', 'label' => 'Club Studio',
-            'description' => 'Join the club, meet the committee and explore activities.',
-            'entity_types' => ['student club', 'club'],
+            'description' => 'Membership, notices, events and leadership.',
+            'entity_category' => 'association',
+            'entity_types' => ['student club', 'club', 'teacher association', 'officer association', 'alumni association', 'association'],
         ],
     ],
 

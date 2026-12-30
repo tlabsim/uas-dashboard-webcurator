@@ -1,18 +1,18 @@
 @php
     $prefix = $community ? 'community' : 'faculty';
-    $leader = match ($unit) { 'club' => 'president', 'hall' => 'provost', default => 'dean' };
+    $leader = match ($community) { 'club' => 'president', 'hall' => 'provost', default => 'dean' };
     $limitKey = $prefix.'_feed_limit';
 @endphp
 <input type="hidden" name="template_key" value="{{ $templates[0]['key'] }}">
 <div class="card">
     <div class="card-header flex flex-wrap items-center justify-between gap-3">
-        <h3 class="card-title">{{ $templates[0]['label'] }}</h3>
+        <h3 class="card-title">{{ $unit === 'association' ? 'Association Studio' : $templates[0]['label'] }}</h3>
         <button type="button" class="btn-base btn-secondary btn-sm" @click="activate('hero')">Edit hero</button>
     </div>
     @include('web_curator::website_appearance.faculty-hero')
     <p class="help-text">
         @if ($community === 'hall') Resident services and notices come first by default.
-        @elseif ($community === 'club') Activities, the club introduction and membership links come first by default.
+        @elseif ($community === 'club') Events, notices and leadership come first. Publish an Event post with dates and an excerpt to update the calendar and recent event overview automatically.
         @else The default faculty template uses the campus banner, department directory and combined updates.
         @endif
         <button type="button" class="underline" @click="activate('sections')">Arrange homepage sections</button>
@@ -102,7 +102,7 @@
         <label class="label-base" for="community_label">Button text</label>
         <input class="input-base" id="community_label" name="community_label" maxlength="60"
                value="{{ old('community_label', $facultyOptions['community_label'] ?? '') }}"
-               placeholder="{{ $community === 'club' ? 'Join the club' : 'Resident services' }}">
+               placeholder="{{ $community === 'club' ? 'Join the '.$unit : 'Resident services' }}">
     </div>
 </div>
 @endif

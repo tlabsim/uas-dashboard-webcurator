@@ -2,14 +2,14 @@
 
 @section('dashboard-content')
 @php
-    [$unit, $leader] = match (strtolower(trim($profile['entity_type'] ?? ''))) {
+    [$unit, $leader] = isset($associationUnit) ? [$associationUnit, 'president'] : match (strtolower(trim($profile['entity_type'] ?? ''))) {
         'faculty' => ['faculty', 'dean'],
         'institute' => ['institute', 'director'],
-        'student club', 'club' => ['club', 'president'],
         'hall', 'student hall', 'residential hall', 'residence hall' => ['hall', 'provost'],
         default => [null, null],
     };
     $faculty = $unit === 'faculty';
+    $manualPresident = $unit === 'club' || (session('ims_user.student_id') && !session('ims_user.personnel_id'));
 @endphp
 <div class="space-y-6" x-data="profileForm">
     <div class="page-header">
@@ -188,10 +188,16 @@
                 <h3 class="card-title">{{ $leader ? ucfirst($leader).'’s information' : 'Entity Head Information' }}</h3>
             </div>
             <p class="text-sm text-gray-600 mb-4">
-                {{ $faculty ? 'Find the dean in IMS, then check the name, designation and portrait shown beside the message.' : 'Find the head of your entity in IMS. You can customize how their information appears on the website.' }}
+                @if ($manualPresident)
+                    Enter the public details to display alongside the president's message. Manage the leadership roster in
+                    <a class="underline" href="{{ route('dashboard.web_curator.website_appearance.edit') }}">Website Appearance</a> under Homepage.
+                @else
+                    {{ $faculty ? 'Find the dean in IMS, then check the name, designation and portrait shown beside the message.' : 'Find the head of your entity in IMS. You can customize how their information appears on the website.' }}
+                @endif
             </p>
 
             <div class="space-y-6">
+                @unless ($manualPresident)
                 <!-- Personnel Search -->
                 <div>
                     <label for="search_query" class="label-base">
@@ -295,6 +301,7 @@
                         Select which of this personnel's active roles corresponds to their position as head of your entity. Leave empty if not applicable.
                     </p>
                 </div>
+                @endunless
                 <!-- Head Role Name -->
                 <div>
                     <label for="head_role_name" class="label-base">
@@ -308,10 +315,10 @@
                         x-model="headRoleName"
                         maxlength="240"
                         class="input-base w-full md:w-1/2"
-                        placeholder="e.g., Dean, Director, Chairperson"
+                        placeholder="{{ $leader === 'president' ? 'President' : 'e.g., Dean, Director, Chairperson' }}"
                     >
                     <p class="mt-1 text-xs text-gray-500">
-                        The title/designation of the head position (e.g., "Dean" for faculty, "Director" for institute, "Chairperson" for department). Auto-filled when you select a role.
+                        {{ $leader === 'president' ? 'Leave blank to use President.' : 'The title of the head position. Auto-filled when you select a role.' }}
                     </p>
                 </div>
 
@@ -321,7 +328,7 @@
                         Display Information
                     </h3>
                     <p class="text-xs text-[var(--text-soft)] mb-4">
-                        These fields will be auto-filled when you select a personnel from search results, but you can modify them to control how the information appears on your entity's website.
+                        {{ $manualPresident ? 'Only include information approved for publication.' : 'You can customize the information filled in from IMS.' }}
                     </p>
                     
                     <div class="space-y-4">

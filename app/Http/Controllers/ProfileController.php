@@ -5,6 +5,7 @@ namespace UasDashboard\WebCurator\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use UasDashboard\WebCurator\Services\AssociationTemplate;
 
 class ProfileController extends Controller
 {
@@ -43,7 +44,8 @@ class ProfileController extends Controller
 
             $profile = $this->formatProfilePayload($payload);
 
-            return view('web_curator::entity_profile.edit', compact('profile'));
+            $associationUnit = AssociationTemplate::unit($profile);
+            return view('web_curator::entity_profile.edit', compact('profile', 'associationUnit'));
 
         } catch (\Exception $e) {
             \Log::error('Error fetching entity profile', [
@@ -143,6 +145,7 @@ class ProfileController extends Controller
      */
     public function searchPersonnel(Request $request)
     {
+        abort_if(session('ims_user.student_id') && !session('ims_user.personnel_id'), 403);
         $searchQuery = $request->input('query');
 
         if (!$searchQuery) {
@@ -206,6 +209,7 @@ class ProfileController extends Controller
 
     public function getPersonnelRoles(Request $request, $personnelId)
     {
+        abort_if(session('ims_user.student_id') && !session('ims_user.personnel_id'), 403);
         if (!$personnelId) {
             return response()->json(['error' => 'Personnel ID is required'], 400);
         }

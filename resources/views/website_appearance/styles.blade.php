@@ -5,12 +5,14 @@
 .faculty-hero-sample > img,.faculty-hero-sample::before,.faculty-hero-sample .hero-shade { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
 .faculty-hero-sample > img { width:64%; left:auto; z-index:-2; object-fit:cover; object-position:50% 43% }
 .faculty-hero-sample[data-unit="hall"] { --banner:7,59,54 }
-.faculty-hero-sample[data-unit="club"] { --banner:51,29,48 }
+.faculty-hero-sample:is([data-unit="club"],[data-unit="association"]) { --banner:51,29,48 }
 .faculty-hero-sample::before { content:""; background:linear-gradient(95deg,rgb(var(--banner,11,33,59)) 37%,rgba(var(--banner,11,33,59),.87) 46%,rgba(var(--banner,11,33,59),.14) 79%) }
 .faculty-hero-sample .hero-copy { display:flex; flex-direction:column; width:60%; gap:.7em; padding:5cqw; overflow-wrap:anywhere }
 .faculty-hero-sample strong { font-size:clamp(1.6rem,4.6cqw,3.6rem); letter-spacing:-.04em; line-height:1.1; text-wrap:balance }
 .faculty-hero-sample .faculty-mark { order:-2; align-self:start; height:clamp(2.8rem,5.6cqw,4.5rem); width:auto; max-width:min(60%,12rem); object-fit:contain; object-position:left center }
 .faculty-hero-sample .faculty-mark:not([hidden]) ~ strong { --mark-scale:.87 }
+.faculty-hero-sample:is([data-unit="club"],[data-unit="association"]) .faculty-mark { height:clamp(4rem,7.5cqw,6.5rem) }
+.faculty-hero-sample .club-motto.secondary { font-size:clamp(.95rem,1.5cqw,1.2rem) }
 .faculty-hero-sample[data-unit="faculty"] strong {
     --name-scale:clamp(.64,calc(1 - (var(--title-length) - 22) * .013),1);
     font-size:max(1.35rem,calc(clamp(2rem,4.7cqw,3.6rem) * var(--name-scale) * var(--mark-scale,1)));

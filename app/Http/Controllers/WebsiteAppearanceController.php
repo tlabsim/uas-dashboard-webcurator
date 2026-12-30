@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use UasDashboard\WebCurator\Concerns\InteractsWithWebApi;
+use UasDashboard\WebCurator\Services\AssociationTemplate;
 
 class WebsiteAppearanceController extends Controller
 {
@@ -43,6 +44,7 @@ class WebsiteAppearanceController extends Controller
         'default_sans_font' => 'string',
         'featured_gallery_id' => 'string',
         'homepage_galleries' => 'json',
+        'club_home' => 'json',
         'website-logo-on-light' => 'string',
         'website-logo-on-dark' => 'string',
         'website-hero-image' => 'string',
@@ -95,14 +97,15 @@ class WebsiteAppearanceController extends Controller
                 ->where('key_group', self::SETTINGS_GROUP)
                 ->keyBy('setting_key');
 
-            $templates = $this->templateOptionsForEntity($entity);
+            $associationUnit = AssociationTemplate::unit($entity);
+            $templates = $this->templateOptionsForEntity($entity, $associationUnit !== null);
             $community = match ($templates[0]['key'] ?? '') {
                 'hall-residence' => 'hall',
                 'club-studio' => 'club',
                 default => null,
             };
             $defaults = $this->defaultAppearance($entity, $community);
-            $faculty = Str::lower(trim((string) data_get($entity, 'cachedData.entity_type'))) === 'faculty';
+            $faculty = ($templates[0]['key'] ?? '') === 'faculty-collection';
             $values = $defaults;
 
             foreach ($appearanceSettings as $settingKey => $setting) {
@@ -130,7 +133,7 @@ class WebsiteAppearanceController extends Controller
             }
             $type = Str::lower(trim((string) data_get($entity, 'cachedData.entity_type', '')));
             $introSnippets = null;
-            if (in_array($type, ['department', 'academic department', 'institute', 'school'], true)) {
+            if (!$community && in_array($type, ['department', 'academic department', 'institute', 'school'], true)) {
                 try {
                     $response = $this->webApiClient($request)->get($this->webApiUrl('editor/snippets'), ['summary' => 1]);
                     if ($response->successful()) {
@@ -140,20 +143,35 @@ class WebsiteAppearanceController extends Controller
                     report($exception);
                 }
             }
+            $clubHome = [];
+            if ($community === 'club') {
+                $stored = $values['club_home'] ?? [];
+                $clubHome = is_string($stored) ? json_decode($stored, true) : $stored;
+                $clubHome = $request->old('club_home', is_array($clubHome) ? $clubHome : []);
+                $clubHome = is_array($clubHome) ? $clubHome : [];
+                $clubHome['members'] = array_values(array_filter((array) ($clubHome['members'] ?? []), 'is_array'));
+                $clubHome['custom'] = collect($clubHome['custom'] ?? [])
+                    ->filter(fn ($block, $key) => is_array($block) && preg_match('/^custom_[0-9]+$/D', $key))->all();
+            }
             $priority = match ($type) {
-                'club', 'student club' => ['events', 'head_message', 'spotlight', 'featured_gallery'],
                 'hall', 'student hall', 'residential hall', 'residence hall' => ['spotlight', 'notices', 'head_message'],
                 'faculty' => ['head_message', 'spotlight'],
                 'department', 'academic department', 'institute', 'school' => $values['template_key'] === 'institute-focus'
                     ? ['spotlight', 'research'] : [],
                 default => [],
             };
+            if ($community === 'club') {
+                $priority = ['events', 'notices', 'recent_events', 'committee', 'head_message', 'spotlight', 'news', 'featured_gallery'];
+                $sectionOrder = array_unique(array_merge($sectionOrder, $priority, array_keys($clubHome['custom'])));
+            }
             if (!$appearanceSettings->has('homepage_sections_order')) {
                 $sectionOrder = array_unique(array_merge($priority, $sectionOrder));
             }
             if ($community) {
                 $sectionOptions = ($community === 'club' ? [
-                    'events' => 'Club activities', 'head_message' => 'About & president’s message',
+                    'events' => 'Upcoming & ongoing events', 'notices' => 'Notices',
+                    'recent_events' => 'Recently held events', 'committee' => 'Leadership & Organization',
+                    'head_message' => 'About & president’s message',
                     'spotlight' => 'Get involved', 'featured_gallery' => 'Featured gallery',
                 ] : [
                     'spotlight' => 'Resident services', 'notices' => 'Resident notices',
@@ -183,7 +201,7 @@ class WebsiteAppearanceController extends Controller
                 ])->all();
             unset($sectionOptions['featured_gallery']);
             $sectionOrder = array_values(array_intersect(array_unique(array_merge($sectionOrder, array_keys($gallerySections))),
-                array_keys($sectionOptions + $gallerySections)));
+                array_keys($sectionOptions + $gallerySections + ($clubHome['custom'] ?? []))));
             $disabledSections = $this->normalizeSectionState((string) ($values['homepage_sections_disabled'] ?? ''));
             $galleries = collect(data_get($this->responseData($galleriesResponse, []), 'data', $this->responseData($galleriesResponse, [])))
                 ->filter(fn ($gallery) => data_get($gallery, 'id'))
@@ -227,6 +245,8 @@ class WebsiteAppearanceController extends Controller
                 'entity' => $entity,
                 'faculty' => $faculty,
                 'community' => $community,
+                'associationUnit' => $associationUnit,
+                'clubHome' => $clubHome,
                 'heroMode' => $heroMode,
                 'appearanceDefaults' => $defaults,
                 'appearanceValues' => array_replace($values, $request->old()),
@@ -275,6 +295,29 @@ class WebsiteAppearanceController extends Controller
             'community_feed_limit' => 'sometimes|integer|min:1|max:6',
             'community_url' => 'nullable|url:http,https|max:2048',
             'community_label' => 'nullable|string|max:60',
+            'club_motto' => 'nullable|string|max:160',
+            'club_motto_mode' => 'sometimes|required|in:replace,both',
+            'club_home' => 'sometimes|array:heading,nav_label,layout,term,until,members,custom',
+            'club_home.heading' => 'nullable|string|max:120',
+            'club_home.nav_label' => 'nullable|string|max:32',
+            'club_home.layout' => 'sometimes|required|in:cards,directory,organogram',
+            'club_home.term' => 'nullable|string|max:60',
+            'club_home.until' => 'nullable|date_format:Y-m-d',
+            'club_home.members' => 'sometimes|array|max:100',
+            'club_home.members.*' => 'array:id,name,role,detail,photo,group,reports_to',
+            'club_home.members.*.id' => 'sometimes|required|string|alpha_dash:ascii|max:40|distinct:strict',
+            'club_home.members.*.group' => 'nullable|string|max:80',
+            'club_home.members.*.reports_to' => 'nullable|string|alpha_dash:ascii|max:40',
+            'club_home.members.*.name' => 'required|string|max:120',
+            'club_home.members.*.role' => 'required|string|max:100',
+            'club_home.members.*.detail' => 'nullable|string|max:150',
+            'club_home.members.*.photo' => 'nullable|url:http,https|max:2048',
+            'club_home.custom' => 'sometimes|array|max:12',
+            'club_home.custom.*' => 'array:heading,body,label,url',
+            'club_home.custom.*.heading' => 'required|string|max:120',
+            'club_home.custom.*.body' => 'required|string|max:2500',
+            'club_home.custom.*.label' => 'nullable|required_with:club_home.custom.*.url|string|max:60',
+            'club_home.custom.*.url' => 'nullable|required_with:club_home.custom.*.label|url:http,https|max:2048',
             'template_key' => ['nullable', \Illuminate\Validation\Rule::in(array_column(config('web_curator.website_templates', []), 'key'))],
             'directory' => 'nullable|in:classic,folio,roster',
             'introduction_layout' => 'nullable|in:classic,editorial',
@@ -319,11 +362,24 @@ class WebsiteAppearanceController extends Controller
             'accent_soft' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'surface_tint' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'section_order' => 'required|array|min:1',
-            'section_order.*' => ['required', 'string', 'distinct', 'regex:/^('.implode('|', array_keys(self::SECTION_ORDER)).'|gallery_[0-9]+)$/D'],
+            'section_order.*' => ['required', 'string', 'distinct', 'regex:/^('.implode('|', array_keys(self::SECTION_ORDER)).'|committee|recent_events|custom_[0-9]+|gallery_[0-9]+)$/D'],
             'disabled_sections' => 'nullable|array',
             'disabled_sections.*' => 'required|string|in_array:section_order.*',
         ]);
 
+        $clubHome = $validated['club_home'] ?? null;
+        $clubJson = json_encode($clubHome, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($clubHome !== null) {
+            if (strlen($clubJson) > 65535) {
+                return back()->withInput()->withErrors(['club_home' => 'The leadership roster and custom sections are too large. Shorten the text or link to a static page.']);
+            }
+            $this->validateReportingLines($clubHome['members'] ?? []);
+            $keys = array_filter($validated['section_order'], fn ($key) => str_starts_with($key, 'custom_'));
+            $blocks = array_keys($clubHome['custom'] ?? []);
+            if (($validated['template_key'] ?? '') !== 'club-studio' || array_diff($keys, $blocks) || array_diff($blocks, $keys)) {
+                return back()->withInput()->withErrors(['section_order' => 'Check the custom sections and try again.']);
+            }
+        }
         $gallerySections = $validated['homepage_galleries'] ?? [];
         if (isset($validated['gallery_editor'])) {
             $galleryKeys = array_filter($validated['section_order'], fn ($key) => $key === 'featured_gallery' || str_starts_with($key, 'gallery_'));
@@ -369,6 +425,10 @@ class WebsiteAppearanceController extends Controller
                 $features['community_message'] = $request->boolean('community_message', true);
                 $features['community_url'] = $validated['community_url'] ?? null;
                 $features['community_label'] = $validated['community_label'] ?? null;
+                if (isset($validated['club_motto'])) {
+                    $features['club_motto'] = trim($validated['club_motto']);
+                    $features['club_motto_mode'] = $validated['club_motto_mode'] ?? 'replace';
+                }
             } elseif (isset($validated['faculty_hero'])) {
                 $features['faculty_hero'] = $validated['faculty_hero'];
                 $features['department_layout'] = $validated['department_layout'] ?? 'list';
@@ -381,6 +441,7 @@ class WebsiteAppearanceController extends Controller
                 ->map(fn ($item) => \Illuminate\Support\Arr::only($item, ['label', 'url', 'detail']))->values();
 
             $payload = [
+                'club_home' => $clubJson,
                 'site_features' => json_encode($features, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 'template_key' => trim((string) ($validated['template_key'] ?? '')),
                 'hero_title' => trim((string) ($validated['hero_title'] ?? '')),
@@ -407,7 +468,8 @@ class WebsiteAppearanceController extends Controller
             ];
 
             foreach (self::REQUIRED_KEYS + self::OPTIONAL_KEYS as $settingKey => $valueType) {
-                if (($settingKey === 'homepage_galleries' && !isset($validated['gallery_editor']))
+                if (($settingKey === 'club_home' && $clubHome === null)
+                    || ($settingKey === 'homepage_galleries' && !isset($validated['gallery_editor']))
                     || ($settingKey === 'featured_gallery_id' && !array_key_exists($settingKey, $validated))) {
                     continue;
                 }
@@ -446,6 +508,38 @@ class WebsiteAppearanceController extends Controller
                 ->back()
                 ->withInput()
                 ->with('error', 'Failed to update website appearance settings.');
+        }
+    }
+
+    private function validateReportingLines(array $members): void
+    {
+        $parents = [];
+        foreach ($members as $member) {
+            if (isset($member['id'])) {
+                $parents[$member['id']] = $member['reports_to'] ?? null;
+            }
+        }
+        $errors = [];
+        foreach ($members as $i => $member) {
+            $parent = $member['reports_to'] ?? null;
+            if ($parent === null) continue;
+            $key = "club_home.members.$i.reports_to";
+            if (!isset($member['id']) || !array_key_exists($parent, $parents)) {
+                $errors[$key] = 'Select a listed supervisor for '.$member['name'].'.';
+                continue;
+            }
+            $seen = [];
+            while ($parent !== null && !isset($seen[$parent])) {
+                if ($parent === $member['id']) {
+                    $errors[$key] = 'The reporting line for '.$member['name'].' creates a loop.';
+                    break;
+                }
+                $seen[$parent] = true;
+                $parent = $parents[$parent] ?? null;
+            }
+        }
+        if ($errors) {
+            throw \Illuminate\Validation\ValidationException::withMessages($errors);
         }
     }
 
@@ -564,7 +658,7 @@ class WebsiteAppearanceController extends Controller
         $values = is_array($decoded) ? $decoded : array_map('trim', explode(',', $raw));
 
         $order = collect($values)
-            ->filter(fn ($value) => is_string($value) && (isset(self::SECTION_ORDER[$value]) || preg_match('/^gallery_[0-9]+$/D', $value)))
+            ->filter(fn ($value) => is_string($value) && (isset(self::SECTION_ORDER[$value]) || preg_match('/^(committee|recent_events|(?:gallery|custom)_[0-9]+)$/D', $value)))
             ->unique()
             ->values();
 
@@ -599,18 +693,21 @@ class WebsiteAppearanceController extends Controller
         $values = is_array($decoded) ? $decoded : array_map('trim', explode(',', $raw));
 
         return collect($values)
-            ->filter(fn ($value) => is_string($value) && (isset(self::SECTION_ORDER[$value]) || preg_match('/^gallery_[0-9]+$/D', $value)))
+            ->filter(fn ($value) => is_string($value) && (isset(self::SECTION_ORDER[$value]) || preg_match('/^(committee|recent_events|(?:gallery|custom)_[0-9]+)$/D', $value)))
             ->unique()
             ->values()
             ->all();
     }
 
-    protected function templateOptionsForEntity(array $entity): array
+    protected function templateOptionsForEntity(array $entity, bool $association): array
     {
         $entityType = Str::lower(trim((string) data_get($entity, 'cachedData.entity_type', data_get($entity, 'entity_type', ''))));
-        $templates = config('web_curator.website_templates', []);
+        $templates = collect(config('web_curator.website_templates', []));
+        if ($association) {
+            return $templates->where('key', 'club-studio')->values()->all();
+        }
 
-        return collect($templates)
+        return $templates->where('key', '!=', 'club-studio')
             ->filter(function ($template) use ($entityType) {
                 $allowedTypes = collect(data_get($template, 'entity_types', []))
                     ->map(fn ($value) => Str::lower(trim((string) $value)))

@@ -14,9 +14,9 @@
     $university = (int) data_get($entity, 'entity_id') === config('web_curator.university_id');
     $facultyOptions = json_decode($appearanceValues['site_features'] ?? '{}', true) ?: [];
     $bannerEditor = $faculty || $community;
-    $unit = $community ?: 'faculty';
+    $unit = $associationUnit ?? $community ?? 'faculty';
     $bannerImage = match ($unit) {
-        'hall' => 'nature-nstu.jpeg', 'club' => 'culture.webp', default => 'nstu-campus.jpg',
+        'hall' => 'nature-nstu.jpeg', 'club', 'association' => 'culture.webp', default => 'nstu-campus.jpg',
     };
     if ($university) {
         $entityWebsiteUrl = config('web_curator.university_url');
@@ -49,6 +49,9 @@
         firstError: @js($errors->keys()[0] ?? null),
         initial: @js($appearanceValues),
         bannerEditor: @js($bannerEditor),
+        club: @js($community === 'club'),
+        motto: @js(old('club_motto', $facultyOptions['club_motto'] ?? '')),
+        mottoMode: @js(old('club_motto_mode', $facultyOptions['club_motto_mode'] ?? 'replace')),
         facultyHero: @js(old('faculty_hero', $heroMode)),
         defaults: @js($appearanceDefaults),
         siteImages: @js(asset('site-images')),
@@ -58,6 +61,10 @@
         fontOptions: @js($fontOptions),
         galleries: @js($galleries),
         gallerySections: @js((object) $gallerySections),
+        members: @js($clubHome['members'] ?? []),
+        leadershipLayout: @js($clubHome['layout'] ?? 'cards'),
+        leadershipTitle: @js($clubHome['heading'] ?? ''),
+        customBlocks: @js((object) ($clubHome['custom'] ?? [])),
         sectionOptions: @js($sectionOptions),
         sectionOrder: @js($sectionOrder),
         disabledSections: @js($disabledSections),
@@ -308,6 +315,25 @@
                 </p>
                 <p class="help-text" x-show="customHero">Leave the image empty to use the default banner. Turn off Customize hero and save to restore all defaults.</p>
             @endif
+            @if ($community === 'club')
+                <div class="grid gap-4 md:grid-cols-2">
+                    <div>
+                        <label class="label-base" for="club_motto">Motto (optional)</label>
+                        <input id="club_motto" name="club_motto" class="input-base w-full" maxlength="160"
+                               x-model="motto" placeholder="Enter a motto in Bengali or English">
+                        <p class="help-text">Leave blank to show the usual subtitle.</p>
+                        @error('club_motto')<p role="alert" class="text-red-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="label-base" for="club_motto_mode">Motto display</label>
+                        <select class="select-base w-full" id="club_motto_mode" name="club_motto_mode" x-model="mottoMode">
+                            <option value="replace">Motto only</option>
+                            <option value="both">Subtitle and motto</option>
+                        </select>
+                        <p class="help-text">The subtitle defaults to the Bengali name from IMS.</p>
+                    </div>
+                </div>
+            @endif
             <fieldset id="hero-fields" class="min-w-0" @if($bannerEditor) x-show="customHero" :disabled="!customHero" @endif>
             <input type="hidden" name="hero_overlay_color" :value="heroOverlayRgba">
             <input type="hidden" name="website_hero_image" x-model="form.website_hero_image">
@@ -548,6 +574,11 @@
                                 <p class="help-text" x-show="['news','notices'].includes(sectionKey)">Only faculty posts and posts with an approved faculty tag</p>
                             @endif
                             @if ($bannerEditor)
+                                @if ($community === 'club')
+                                    <p class="help-text" x-show="sectionKey === 'committee'" x-text="(leadershipTitle.trim() || 'Executive Committee') + ' · ' + members.length + ' listed'"></p>
+                                    <p class="help-text" x-show="sectionKey === 'events'">Uses the start and end dates on published Event posts.</p>
+                                    <p class="help-text" x-show="sectionKey === 'recent_events'">The latest completed event leads with its image and excerpt.</p>
+                                @endif
                                 <p class="help-text" x-show="sectionKey === 'spotlight'">Manage under Announcement and Links</p>
                                 <p class="help-text" x-show="sectionKey === 'head_message'">Edit content in Entity Profile</p>
                             @endif
@@ -555,6 +586,10 @@
 
                         <button type="button" class="text-sm font-medium text-[var(--accent)] hover:underline"
                                 x-show="gallerySections[sectionKey]" @click="configureGallery(sectionKey)">Configure</button>
+                        @if ($community === 'club')
+                            <button type="button" class="text-sm font-medium text-[var(--accent)] hover:underline"
+                                    x-show="sectionKey === 'committee' || customBlocks[sectionKey]" @click="focusBlock(sectionKey)">Edit</button>
+                        @endif
                         <label class="shrink-0">
                             <input
                                 type="checkbox"
@@ -569,8 +604,14 @@
             </div>
             @unless ($university)
                 <button type="button" class="btn-base btn-secondary btn-sm mt-4" @click="addGallery()">+ Add gallery section</button>
+                @if ($community === 'club')
+                    <button type="button" class="btn-base btn-secondary btn-sm mt-4" :disabled="Object.keys(customBlocks).length >= 12" @click="addBlock()">+ Add custom section</button>
+                @endif
             @endunless
         </div>
+        @if ($community === 'club')
+            @include('web_curator::website_appearance.club')
+        @endif
         <div class="card min-w-0" x-ref="galleryEditor" x-show="activeGalleryKey" x-cloak>
             <div class="card-header flex flex-wrap items-center justify-between gap-3">
                 <h3 class="card-title">Gallery section <span x-text="sectionOrder.indexOf(activeGalleryKey) + 1"></span></h3>
@@ -775,6 +816,58 @@
             fontOptions: config.fontOptions || {},
             galleries: Array.isArray(config.galleries) ? config.galleries : [],
             gallerySections: config.gallerySections,
+            leadershipLayout: config.leadershipLayout,
+            leadershipTitle: config.leadershipTitle,
+            members: config.members.map((member, i) => ({
+                ...member, id: member.id || 'legacy_' + i, reports_to: member.reports_to || '',
+            })),
+            get memberGroups() {
+                return [...new Set(this.members.map(m => m.group?.trim()).filter(Boolean))];
+            },
+            addMember() {
+                this.members.push({id:'m_' + Date.now(), name:'', role:'', group:'', reports_to:'', detail:'', photo:''});
+            },
+            removeMember(index) {
+                const [removed] = this.members.splice(index, 1);
+                for (const member of this.members) {
+                    if (member.reports_to === removed.id) member.reports_to = '';
+                }
+            },
+            reportingOptions(member) {
+                const children = new Map();
+                for (const person of this.members) {
+                    if (!children.has(person.reports_to)) children.set(person.reports_to, []);
+                    children.get(person.reports_to).push(person.id);
+                }
+                // Set iteration also visits newly added descendants.
+                const excluded = new Set([member.id]);
+                for (const id of excluded) {
+                    for (const child of children.get(id) || []) excluded.add(child);
+                }
+                return this.members.filter(person => !excluded.has(person.id));
+            },
+            customBlocks: config.customBlocks,
+            focusBlock(key) {
+                this.$nextTick(() => document.getElementById('block-' + key)?.focus());
+            },
+            addBlock() {
+                const key = 'custom_' + Date.now();
+                this.customBlocks[key] = { heading: '', body: '', label: '', url: '' };
+                this.sectionOrder.push(key);
+                this.focusBlock(key);
+            },
+            removeBlock(key) {
+                if (!confirm('Remove this section and its content?')) return;
+                this.sectionOrder = this.sectionOrder.filter(k => k !== key);
+                this.disabledSections = this.disabledSections.filter(k => k !== key);
+                delete this.customBlocks[key];
+            },
+            async pickPortrait(member) {
+                const item = await window.WebCuratorMediaPicker.open({
+                    title: 'Choose a portrait', mediaType: 'image', uploadContext: 'website-appearance',
+                });
+                if (item) member.photo = item.full_url || item.public_url || '';
+            },
             activeGalleryKey: config.sectionOrder.find(key => config.gallerySections[key]) || '',
             galleryPhotos: [],
             previewState: '',
@@ -808,6 +901,14 @@
                 return String(this.form.website_hero_image || '').trim() !== '';
             },
 
+            motto: typeof config.motto === 'string' ? config.motto : '',
+            mottoMode: config.mottoMode,
+            get bannerSubtitle() {
+                const subtitle = this.customHero && this.hasSubtitle ? this.form.hero_subheading : this.defaults.hero_subheading;
+                if (config.club && this.motto.trim() && (this.mottoMode !== 'both' || this.motto.trim() === subtitle)) return '';
+                return subtitle;
+            },
+
             get hasSubtitle() {
                 return String(this.form.hero_subheading || '').trim() !== '';
             },
@@ -825,6 +926,7 @@
             },
 
             logoPreview(field) {
+                if (config.club) return String(this.form[field] || '').trim() || this.imsLogo;
                 if (config.bannerEditor && !this.hasLogoOverride(field)) {
                     return config.siteImages + (field === 'website_logo_on_dark' ? '/NSTU_Logo_White.png' : '/NSTU_Logo.png');
                 }
@@ -833,6 +935,7 @@
 
             logoSourceLabel(field) {
                 if (this.hasLogoOverride(field)) return 'Using website override';
+                if (config.club) return this.imsLogo ? 'Using IMS logo' : 'No logo configured';
                 if (config.bannerEditor) return field === 'website_logo_on_dark' ? 'Default footer crest' : 'Default homepage crest';
                 if (this.imsLogo) return 'Using IMS logo';
                 return 'No logo configured';
@@ -937,6 +1040,7 @@
             },
 
             sectionLabel(key) {
+                if (this.customBlocks[key]) return this.customBlocks[key].heading?.trim() || 'Custom section';
                 return this.sectionOptions[key] || this.gallerySections[key]?.heading?.trim() || 'Featured gallery';
             },
 
@@ -1019,7 +1123,7 @@
             },
 
             resetSections() {
-                this.sectionOrder = [...Object.keys(this.sectionOptions), ...Object.keys(this.gallerySections)];
+                this.sectionOrder = [...Object.keys(this.sectionOptions), ...Object.keys(this.gallerySections), ...Object.keys(this.customBlocks)];
                 this.disabledSections = [];
             },
 

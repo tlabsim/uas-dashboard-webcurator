@@ -2,11 +2,11 @@
     $options = json_decode($appearanceValues['site_features'] ?? '{}', true) ?: [];
     $links = session()->hasOldInput('appearance_tab') ? old('links', []) : ($options['links'] ?? []);
     $type = strtolower(trim(data_get($entity, 'cachedData.entity_type', '')));
-    $examples = match ($type) {
+    $examples = match ($community ?: $type) {
         'faculty' => 'Manual links appear first. Use them for offices, schools or other resources',
         'institute' => 'Research groups, courses and laboratories',
         'hall', 'student hall', 'residential hall', 'residence hall' => 'Room allocation, dining and maintenance',
-        'club', 'student club' => 'Membership, committee and activities',
+        'club' => 'Membership, constitution and activities',
         default => 'Laboratories, student resources and academic guidance',
     };
 @endphp
