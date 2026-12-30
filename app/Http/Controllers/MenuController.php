@@ -27,6 +27,7 @@ class MenuController extends Controller
                 'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
             ])->get($requestUrl, [
                 'entity_id' => $entityId,
+                'include_menu_pages' => 1,
             ]);
 
             if (!$response->successful()) {
@@ -76,41 +77,10 @@ class MenuController extends Controller
                 ];
             });
 
-            // Fetch static pages that are marked as menu items
-            $pagesRequestUrl = config('web-api.api_base_url') . '/editor/pages';
-            $pagesResponse = \Http::withHeaders([
-                'Accept' => 'application/json',
-                'Authorization' => 'Bearer ' . \App\Support\DashboardSso::token($request),
-            ])->get($pagesRequestUrl, [
-                'entity_id' => $entityId,
-            ]);
-
-            $staticPages = [];
-            if ($pagesResponse->successful()) {
-                $pagesData = $pagesResponse->json();
-                $allPages = $pagesData['data'] ?? [];
-                
-                // Filter only pages that are menu items and published
-                $staticPages = collect($allPages)
-                    ->filter(function ($page) {
-                        return ($page['is_menu'] ?? false) && ($page['page_status'] ?? '') === 'Published';
-                    })
-                    ->sortBy('menu_order')
-                    ->map(function ($page) {
-                        return [
-                            'id' => $page['id'],
-                            'page_title' => $page['page_title'],
-                            'page_slug' => $page['page_slug'],
-                            'menu_text' => $page['menu_text'] ?? $page['page_title'],
-                            'menu_order' => $page['menu_order'] ?? 999,
-                            'page_category' => $page['page_category'] ?? null,
-                            'page_subcategory' => $page['page_subcategory'] ?? null,
-                            'edit_url' => route('dashboard.web_curator.pages.edit', $page['id']),
-                        ];
-                    })
-                    ->values()
-                    ->toArray();
-            }
+            $staticPages = collect($categoriesData['menu_pages'] ?? [])
+                ->map(fn ($page) => $page + [
+                    'edit_url' => route('dashboard.web_curator.pages.edit', $page['id']),
+                ])->values()->all();
         } catch (\Exception $e) {
             \Log::error('Error fetching categories', [
                 'exception' => $e->getMessage(),
@@ -122,6 +92,7 @@ class MenuController extends Controller
 
         return view('web_curator::menu_manager.index', [
             'categories' => $categories,
+            'template_links' => $categoriesData['template_links'] ?? [],
             'static_pages' => $staticPages,
             'entity_id' => $entityId,
         ]);

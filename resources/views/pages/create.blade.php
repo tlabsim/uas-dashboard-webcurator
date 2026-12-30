@@ -8,18 +8,21 @@
             ['label' => 'Static Pages', 'url' => route('dashboard.web_curator.pages.index')],
             ['label' => 'Add New'],
         ]" />
-        <h2 class="page-title">Create New Static Page</h2>
-        <p class="text-sm text-gray-600 mt-1">Add a new page to your entity website</p>
+        @include('web_curator::partials.editor-heading', [
+            'heading' => 'Create New Static Page',
+            'description' => 'Add a new page to your entity website',
+        ])
     </div>
 
     <form method="POST" action="{{ route('dashboard.web_curator.pages.store') }}" 
           data-web-curator-form
           data-enable-quick-save="true"
-          class="space-y-6"
+          class="wc-authoring space-y-6"
           x-data="pageForm" x-init="init()" @submit.prevent="syncAndSubmit($event)">
         @csrf
+        @include('web_curator::partials.editor-toolbar', ['kind' => 'pages', 'recordId' => null])
 
-        <div class="card">
+        <div class="card" data-editor-group="content">
             <div class="card-header">
                 <h3 class="card-title">Basic Information</h3>
             </div>
@@ -61,10 +64,10 @@
 
         </div>
 
-        <div class="card" x-data="pagePlacementState({
+        <div data-editor-group="navigation" class="card" x-data="pagePlacementState({
                 selectedCategory: '{{ old('page_category') }}',
                 selectedSubcategory: '{{ old('page_subcategory') }}',
-                isMenu: {{ old('is_menu', 'false') }},
+                isMenu: @js((bool) old('is_menu', false)),
                 menuOrder: '{{ old('menu_order', '999') }}',
                 categoryMeta: @js($categories->keyBy('id')->map(fn($cat) => [
                     'is_menu' => $cat->is_menu,
@@ -145,7 +148,7 @@
                         <div class="rounded-xl px-4 py-3 text-sm border border-emerald-600/25">
                             <span class="label-base">Menu Placement</span>
                             <template x-if="!selectedCategory">
-                                <span class="text-green-700">This page will appear as a <strong>top-level menu</strong> in the main navigation.</span>
+                                <span class="text-green-700">Once published, this link will appear alongside the site's default menu items.</span>
                             </template>
                             <template x-if="selectedCategory && !selectedSubcategory">
                                 <span class="text-green-700">This page will appear <strong>directly under</strong> the category menu.</span>
@@ -183,7 +186,9 @@
             </div>
         </div>
 
-        <div class="card">
+        @include('web_curator::pages.presentation')
+
+        <div data-editor-group="publishing" class="card">
             <div class="card-header">
                 <h3 class="card-title">Publishing</h3>
             </div>
@@ -277,7 +282,7 @@
         </div>
 
         {{-- Content Editor Section --}}
-        <div class="card !p-0 overflow-hidden">
+        <div data-editor-group="content" class="card !p-0 overflow-hidden">
             @include('web_curator::partials.editor-shell', [
                 'shellId' => 'page-create-content',
                 'fieldName' => 'page_content',
@@ -286,6 +291,7 @@
                 'showHeader' => true,
                 'primaryPlaceholder' => 'Write the page content here...',
                 'enableVisual' => true,
+                'enableHtml' => true,
                 'defaultMode' => 'primary',
                 'allowFullscreen' => true,
                 'stickyToolbar' => true,
@@ -295,7 +301,7 @@
         </div>
 
         {{-- Custom CSS/JS Section --}}
-        <div class="card" x-data="{ showAdvanced: false }">
+        <div data-editor-group="advanced" class="card" @editor-advanced="showAdvanced = true" x-data="{ showAdvanced: false }">
             <div class="flex items-center justify-between">
                 <h3 class="card-title ">Advanced Customization</h3>
                 <button type="button" 
@@ -371,21 +377,6 @@
                     <p class="text-xs text-gray-500">Custom JavaScript code for this page only</p>
                 </div>
             </div>
-        </div>
-
-        {{-- Action Buttons --}}
-        <div class="flex justify-end gap-3">
-            <a href="{{ route('dashboard.web_curator.pages.index') }}" 
-               class="btn-base btn-secondary">
-                Cancel
-            </a>
-            <button type="submit" 
-                    class="btn-base btn-primary"
-                    :disabled="isSubmitting"
-                    :class="isSubmitting ? 'cursor-not-allowed opacity-70' : ''">
-                <span x-show="!isSubmitting">Save Page</span>
-                <span x-show="isSubmitting" x-cloak>Saving...</span>
-            </button>
         </div>
     </form>
 </div>
@@ -572,6 +563,7 @@ document.addEventListener('alpine:init', () => {
             try {
                 const form = event.currentTarget;
                 await window.WebCuratorEditors.prepareFormSubmission(form);
+                form.dispatchEvent(new Event('curator:submitting'));
                 form.submit();
             } catch (error) {
                 this.isSubmitting = false;

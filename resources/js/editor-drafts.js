@@ -71,6 +71,10 @@ function bindDraft(form, prefix) {
         try {
             await shell.ready;
             await shell.setMode(draft.mode);
+            if (shell.activeMode !== draft.mode) {
+                event.target.disabled = false;
+                return;
+            }
             await shell.getActiveEditor().setContent(draft.body);
             shell.syncOutputFromActive(true);
             for (const field of fields) {
@@ -78,6 +82,7 @@ function bindDraft(form, prefix) {
                 field.value = draft.fields[field.name];
                 field.dispatchEvent(new Event('input', { bubbles: true }));
             }
+            form.dispatchEvent(new Event('curator:changed'));
             prompt.remove();
         } catch {
             event.target.disabled = false;

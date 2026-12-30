@@ -8,30 +8,22 @@
             ['label' => 'Static Pages', 'url' => route('dashboard.web_curator.pages.index')],
             ['label' => 'Edit Page'],
         ]" />
-        <div class="mt-2 flex items-end justify-between gap-4">
-            <div>
-                <h2 class="page-title">Edit Static Page</h2>
-                <p class="mt-1 text-sm text-gray-600">Update your page content and settings</p>
-            </div>
-            <a href="{{ route('dashboard.web_curator.pages.preview', $page['id']) }}"
-               target="_blank"
-               rel="noopener"
-               class="btn-base btn-outline bg-[var(--surface)] rounded-lg h-8 shrink-0 gap-2 px-3 text-[13px]">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path stroke-linejoin="round" d="M21 3h-6m6 0l-9 9m9-9v6"/><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/></g></svg>
-                Preview
-            </a>
-        </div>
+        @include('web_curator::partials.editor-heading', [
+            'heading' => 'Edit Static Page',
+            'description' => 'Update your page content and settings',
+        ])
     </div>
 
     <form method="POST" action="{{ route('dashboard.web_curator.pages.update', $page['id']) }}"
           data-web-curator-form
           data-enable-quick-save="true"
-          class="space-y-6"
+          class="wc-authoring space-y-6"
           x-data="pageForm" x-init="init()" @submit.prevent="syncAndSubmit($event)">
         @csrf
         @method('PUT')
+        @include('web_curator::partials.editor-toolbar', ['kind' => 'pages', 'recordId' => $page['id']])
 
-        <div class="card">
+        <div class="card" data-editor-group="content">
             <div class="card-header">
                 <h3 class="card-title">Basic Information</h3>
             </div>
@@ -68,10 +60,10 @@
             </div>
         </div>
 
-        <div class="card" x-data="pagePlacementState({
+        <div data-editor-group="navigation" class="card" x-data="pagePlacementState({
                 selectedCategory: '{{ old('page_category', $page['page_category']) }}',
                 selectedSubcategory: '{{ old('page_subcategory', $page['page_subcategory']) }}',
-                isMenu: {{ old('is_menu', $page['is_menu'] ?? 'false') ? 'true' : 'false' }},
+                isMenu: @js((bool) old('is_menu', $page['is_menu'] ?? false)),
                 menuOrder: '{{ old('menu_order', $page['menu_order'] ?? '999') }}',
                 categoryMeta: @js($categories->keyBy('id')->map(fn($cat) => [
                     'is_menu' => $cat->is_menu,
@@ -149,7 +141,7 @@
                         <div class="rounded-xl px-4 py-3 text-sm border border-emerald-600/25">
                             <span class="label-base">Menu Placement</span>
                             <template x-if="!selectedCategory">
-                                <span class="text-green-700">This page will appear as a <strong>top-level menu</strong> in the main navigation.</span>
+                                <span class="text-green-700">Once published, this link will appear alongside the site's default menu items.</span>
                             </template>
                             <template x-if="selectedCategory && !selectedSubcategory">
                                 <span class="text-green-700">This page will appear <strong>directly under</strong> the category menu.</span>
@@ -187,7 +179,9 @@
             </div>
         </div>
 
-        <div class="card">
+        @include('web_curator::pages.presentation')
+
+        <div data-editor-group="publishing" class="card">
             <div class="card-header">
                 <h3 class="card-title">Publishing</h3>
             </div>
@@ -283,7 +277,7 @@
             </div>
         </div>
 
-        <div class="card !p-0 overflow-hidden">
+        <div data-editor-group="content" class="card !p-0 overflow-hidden">
             @include('web_curator::partials.editor-shell', [
                 'shellId' => 'page-edit-content',
                 'fieldName' => 'page_content',
@@ -292,14 +286,15 @@
                 'showHeader' => true,
                 'primaryPlaceholder' => 'Write the page content here...',
                 'enableVisual' => true,
-                'defaultMode' => 'primary',
+                'enableHtml' => true,
+                'defaultMode' => $page['editor_mode'] ?? 'primary',
                 'allowFullscreen' => true,
                 'stickyToolbar' => true,
                 'mediaUploadContext' => 'page',
             ])
         </div>
 
-        <div class="card" x-data="{ showAdvanced: false }">
+        <div data-editor-group="advanced" class="card" @editor-advanced="showAdvanced = true" x-data="{ showAdvanced: false }">
             <div class="flex items-center justify-between">
                 <h3 class="card-title">Advanced Customization</h3>
                 <button type="button"
@@ -375,20 +370,6 @@
                     <p class="text-xs text-gray-500">Custom JavaScript code for this page only</p>
                 </div>
             </div>
-        </div>
-
-        <div class="flex justify-end gap-3">
-            <a href="{{ route('dashboard.web_curator.pages.index') }}"
-               class="btn-base btn-secondary">
-                Cancel
-            </a>
-            <button type="submit"
-                    class="btn-base btn-primary"
-                    :disabled="isSubmitting"
-                    :class="isSubmitting ? 'cursor-not-allowed opacity-70' : ''">
-                <span x-show="!isSubmitting">Update Page</span>
-                <span x-show="isSubmitting" x-cloak>Updating...</span>
-            </button>
         </div>
     </form>
 </div>
@@ -590,6 +571,7 @@ document.addEventListener('alpine:init', () => {
                 const data = await response.json().catch(() => ({}));
 
                 if (!response.ok || !data.success) {
+                    form.dispatchEvent(new CustomEvent('curator:errors', { detail: data.errors }));
                     const validationMessage = data?.errors
                         ? Object.values(data.errors).flat()[0]
                         : null;

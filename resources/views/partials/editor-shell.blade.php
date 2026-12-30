@@ -7,6 +7,7 @@
     'primaryHeight' => 500,
     'visualHeight' => 600,
     'enableVisual' => false,
+    'enableHtml' => false,
     'visualDescription' => 'Drag blocks from the left panel to build your content.',
     'defaultMode' => 'primary',
     'showHeader' => false,
@@ -27,7 +28,7 @@
     $visualEditor = $enableVisual ? ($editorConfig['visual'] ?? 'grapesjs') : 'none';
     $hasVisual = $enableVisual && $visualEditor !== 'none';
     $activeMode = old('editor_mode', $defaultMode);
-    if (! $hasVisual) {
+    if (!(($hasVisual && $activeMode === 'visual') || ($enableHtml && $activeMode === 'html'))) {
         $activeMode = 'primary';
     }
 
@@ -90,7 +91,7 @@
     data-shell-id="{{ $shellId }}"
     data-primary-editor="{{ $primaryEditor }}"
     data-visual-editor="{{ $visualEditor }}"
-    data-active-mode="{{ $activeMode === 'visual' ? 'visual' : 'primary' }}"
+    data-active-mode="{{ $activeMode }}"
     data-placeholder="{{ $primaryPlaceholder }}"
     data-primary-height="{{ $primaryHeight }}"
     data-visual-height="{{ $visualHeight }}px"
@@ -99,35 +100,45 @@
     data-visual-default-block="{{ $visualDefaultBlock }}"
     data-media-upload-context="{{ $mediaUploadContext }}"
 >
-    <input type="hidden" name="editor_mode" value="{{ $activeMode === 'visual' ? 'visual' : 'primary' }}" data-editor-mode-input>
+    <input type="hidden" name="editor_mode" value="{{ $activeMode }}" data-editor-mode-input>
     <textarea name="{{ $fieldName }}" data-editor-output class="hidden">{{ $initialContent }}</textarea>
     <template data-visual-default-template>{!! $visualDefaultContent !!}</template>
 
-    @if ($hasVisual)
-        <div class="editor-shell-header flex flex-wrap items-center justify-between">
+    @if ($hasVisual || $enableHtml)
+        <div class="editor-shell-header flex flex-wrap items-center justify-between gap-3">
             <h3 class="card-title">{{ $label }}</h3>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                @unless ($enableHtml)
                 <span class="text-sm font-medium text-gray-500 sm:hidden">
                     {{ $primaryEditor === 'tiptap' ? 'Tiptap Editor' : 'TinyMCE Editor' }}
                 </span>
+                @endunless
                 <button
                     type="button"
                     data-switch-primary
-                    class="editor-mode-button hidden sm:inline-flex items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium transition"
+                    class="editor-mode-button {{ $enableHtml ? 'inline-flex' : 'hidden sm:inline-flex' }} items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium transition"
                 >
                     <svg width="20" height="20" viewBox="0 0 24 24"><g fill="none" fill-rule="evenodd"><path d="m12.593 23.258l-.011.002l-.071.035l-.02.004l-.014-.004l-.071-.035q-.016-.005-.024.005l-.004.01l-.017.428l.005.02l.01.013l.104.074l.015.004l.012-.004l.104-.074l.012-.016l.004-.017l-.017-.427q-.004-.016-.017-.018m.265-.113l-.013.002l-.185.093l-.01.01l-.003.011l.018.43l.005.012l.008.007l.201.093q.019.005.029-.008l.004-.014l-.034-.614q-.005-.018-.02-.022m-.715.002a.02.02 0 0 0-.027.006l-.006.014l-.034.614q.001.018.017.024l.015-.002l.201-.093l.01-.008l.004-.011l.017-.43l-.003-.012l-.01-.01z"/><path fill="currentColor" d="M19 19a1 1 0 0 1 .117 1.993L19 21h-7a1 1 0 0 1-.117-1.993L12 19zM16.096 4.368a2.5 2.5 0 0 1 3.657 3.405l-.122.13L8.735 18.8a1.5 1.5 0 0 1-.32.244l-.12.06l-3.804 1.73c-.808.367-1.638-.417-1.365-1.225l.04-.1l1.73-3.805a1.5 1.5 0 0 1 .213-.34l.09-.1L16.097 4.368Zm2.121 1.414a.5.5 0 0 0-.638-.057l-.069.057L6.678 16.614l-.589 1.297l1.296-.59L18.217 6.49a.5.5 0 0 0 0-.708"/></g></svg>
                     
                     <!-- {{ $primaryEditor === 'tiptap' ? 'Tiptap' : 'TinyMCE' }} -->
                       Default Editor
                 </button>
+                @if ($hasVisual)
                 <button
                     type="button"
                     data-switch-visual
-                    class="editor-mode-button hidden sm:inline-flex items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium transition"
+                    class="editor-mode-button {{ $enableHtml ? 'inline-flex' : 'hidden sm:inline-flex' }} items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium transition"
                 >
                     <svg width="20" height="20" viewBox="0 0 512 512"><path fill="currentColor" d="m491.693 256.705l-54.957-49.461l16.407-13.406a80.5 80.5 0 0 0 18.363-21.522c18.148-31.441 12.867-70.042-13.144-96.052s-64.612-31.291-96.051-13.142a80.5 80.5 0 0 0-21.52 18.362l-13.408 16.407l-49.461-54.956l-.579-.611a24.03 24.03 0 0 0-33.941 0l-65.6 65.605l1.19 23.7l33.108 27.056a48.6 48.6 0 0 1 11.079 12.889c10.807 18.722 7.57 41.8-8.056 57.426s-38.7 18.862-57.426 8.058a48.7 48.7 0 0 1-12.9-11.086l-27.047-33.1l-23.7-1.189l-71.26 71.26a24 24 0 0 0 0 33.942l175.357 175.359a80 80 0 0 0 113.138 0L492.3 291.225a24.03 24.03 0 0 0 0-33.94ZM288.657 449.617a48 48 0 0 1-67.883 0L51.069 279.911l53.1-53.095l15.91 19.473l.1.119a80.5 80.5 0 0 0 21.521 18.363c31.441 18.149 70.041 12.867 96.052-13.144s31.291-64.61 13.143-96.05a80.5 80.5 0 0 0-18.363-21.521l-19.591-16.01l47.124-47.124l56.018 62.241l24.282-.579l25.062-30.67a48.6 48.6 0 0 1 12.888-11.078c18.722-10.807 41.8-7.569 57.426 8.056s18.864 38.7 8.057 57.426a48.6 48.6 0 0 1-11.079 12.889l-30.67 25.061l-.58 24.282l62.243 56.018Z"/></svg>
                     Visual Builder
                 </button>
+                @endif
+                @if ($enableHtml)
+                    <button type="button" data-switch-html class="editor-mode-button inline-flex items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium transition">
+                        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>
+                        HTML source
+                    </button>
+                @endif
                 @if ($allowFullscreen)
                     <button
                         type="button"
@@ -162,7 +173,28 @@
         </div>
     @endif
 
-    <div data-editor-pane="primary" class="{{ $hasVisual ? '' : 'mt-0' }}">
+    @if ($enableHtml)
+        <div data-editor-pane="html" class="hidden">
+            <div class="flex flex-wrap items-center gap-4 border-b border-[var(--border-soft)] p-4 lg:gap-x-12 lg:px-6">
+                <p class="min-w-[12rem] flex-1 text-sm leading-relaxed text-[var(--text-soft)]">
+                    Paste HTML or import a document. Use public URLs for images and fonts. Inline CSS and scripts run in an isolated frame. Only the active editor is saved.
+                </p>
+                <button type="button" data-import-html class="btn-base btn-outline ml-auto gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 8V4a2 2 0 0 1 2-2h7l6 6v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-1M15 2v6h6"/>
+                        <path d="M2 14h12m-4-4 4 4-4 4"/>
+                    </svg>
+                    Import HTML file
+                </button>
+                <input type="file" accept=".html,.htm,text/html" data-html-file hidden>
+            </div>
+            <textarea data-html-source aria-label="HTML source" spellcheck="false" autocorrect="off" autocapitalize="off"
+                      class="block w-full resize-y border-0 bg-[var(--surface-muted)] p-5 font-mono text-sm leading-relaxed"
+                      rows="22" placeholder="Paste a complete HTML document or a fragment here..."></textarea>
+        </div>
+    @endif
+    <div data-editor-pane="primary" class="{{ $activeMode === 'primary' ? '' : 'hidden' }}">
         @if ($primaryEditor === 'tiptap')
             <div
                 data-tiptap-root
@@ -387,9 +419,7 @@
                     </aside>
 
                     <div class="wc-grapes-canvas-wrap">
-                        <div id="{{ $shellId }}-canvas" data-grapes-canvas class="wc-grapes-canvas">
-                            {!! $initialContent !!}
-                        </div>
+                        <div id="{{ $shellId }}-canvas" data-grapes-canvas class="wc-grapes-canvas"></div>
                     </div>
 
                     <aside class="wc-grapes-sidebar wc-grapes-sidebar-right" data-grapes-right-panel>

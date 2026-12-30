@@ -595,7 +595,7 @@
         <div class="flex-1 min-h-0 overflow-y-auto p-4 lg:p-5">
             {{-- Preview Tab --}}
             <div x-show="activeTab === 'preview'" class="h-full min-h-[24rem] rounded-xl border border-[var(--border-soft)] bg-white overflow-hidden">
-                <iframe id="previewIframe" class="w-full h-full border-0"></iframe>
+                <iframe id="previewIframe" title="Page preview" class="w-full h-full border-0"></iframe>
             </div>
             
             {{-- Raw HTML Tab --}}
@@ -670,72 +670,13 @@ function closeDeleteModal() {
     }
 }
 
-const getRenderedContentPreviewCss = () => {
-    const bg = '#ffffff';
-
-    return `
-    html, body { margin: 0; padding: 0; width: 100%; max-width: 100%; overflow-x: hidden; }
-    body { font-family: system-ui, -apple-system, sans-serif; padding: 0 20px; line-height: 1.75; background: ${bg}; color: #0f172a; box-sizing: border-box; }
-    *, *::before, *::after { box-sizing: border-box; }
-    body > * { max-width: 100%; }
-    body > :first-child { margin-top: 0 !important; }
-    body > :last-child { margin-bottom: 0 !important; }
-    img, video, iframe, svg, canvas { max-width: 100%; height: auto; }
-    iframe { width: 100%; }
-    .wc-rendered-content { max-width: 100%; }
-`;
-};
-
-@php($renderedContentAssets = app(\App\Support\ModuleAssets::class)->urls('web_curator', 'rendered-content'))
-const renderedContentCssUrl = @js($renderedContentAssets['css'][0] ?? '');
-const renderedContentJsUrl = @js($renderedContentAssets['js'][0] ?? '');
-
 function previewPage(pageId, pageTitle) {
     const page = pagesData.find(p => p.id === pageId);
-    if (!page) {
-        alert('Page data not found');
-        return;
-    }
-
-    const renderedContent = page.page_content || '';
-    
-    const decodedTitle = decodeHtml(pageTitle);
-    
-    // Set title
-    document.getElementById('previewPageTitle').textContent = decodedTitle;
-    const previewPageOpenLink = document.getElementById('previewPageOpenLink');
-    if (previewPageOpenLink) {
-        previewPageOpenLink.href = @json(route('dashboard.web_curator.pages.preview', ':id')).replace(':id', pageId);
-    }
-    
-    // Build full HTML with custom CSS/JS
-    let fullHtml = `
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>${decodedTitle}</title>
-            <link rel="stylesheet" href="${renderedContentCssUrl}">
-            <style>
-                ${getRenderedContentPreviewCss()}
-                ${page.custom_css || ''}
-            </style>
-        </head>
-        <body>
-            <div class="wc-rendered-content">
-                ${renderedContent}
-            </div>
-            <script src="${renderedContentJsUrl}"><\/script>
-            <script>window.addEventListener('load',function(){window.WebCuratorRenderedContent?.mount?.(document.querySelector('.wc-rendered-content'));});<\/script>
-            <script>${page.custom_js || ''}<\/script>
-        </body>
-        </html>
-    `;
-    
-    // Set iframe content
-    const iframe = document.getElementById('previewIframe');
-    iframe.srcdoc = fullHtml;
+    if (!page) return;
+    const previewUrl = @json(route('dashboard.web_curator.pages.preview', ':id')).replace(':id', pageId);
+    document.getElementById('previewPageTitle').textContent = decodeHtml(pageTitle);
+    document.getElementById('previewPageOpenLink').href = previewUrl;
+    document.getElementById('previewIframe').src = previewUrl;
     
     // Set raw HTML content
     document.getElementById('rawHtmlContent').textContent = page.page_content;
@@ -749,6 +690,7 @@ function previewPage(pageId, pageTitle) {
 }
 
 function closePreviewModal() {
+    document.getElementById('previewIframe').removeAttribute('src');
     document.getElementById('previewModal').classList.add('hidden');
 }
 

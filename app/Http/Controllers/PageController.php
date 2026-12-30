@@ -149,6 +149,8 @@ class PageController extends Controller
             'page_slug' => 'nullable|string|max:240',
             'page_excerpt' => 'nullable|string',
             'page_content' => 'required|string',
+            'editor_mode' => 'sometimes|required|in:primary,visual,html',
+            'page_layout' => 'sometimes|required|in:default,full,canvas',
             'custom_css' => 'nullable|string',
             'custom_js' => 'nullable|string',
             'page_category' => 'nullable|integer',
@@ -161,7 +163,7 @@ class PageController extends Controller
         ]);
 
         // Convert is_menu checkbox to boolean
-        $validated['is_menu'] = $request->has('is_menu') ? true : false;
+        $validated['is_menu'] = $request->boolean('is_menu');
         
         // Set default menu_order if not provided
         if (!isset($validated['menu_order'])) {
@@ -186,6 +188,7 @@ class PageController extends Controller
         \Log::error('Failed to create page', ['response' => $response->body()]);
         return redirect()->back()
             ->withInput()
+            ->withErrors($response->json('errors') ?? [])
             ->with('error', 'Failed to create page: ' . ($response->json()['message'] ?? 'Unknown error'));
     }
 
@@ -264,6 +267,8 @@ class PageController extends Controller
             'page_slug' => 'nullable|string|max:240',
             'page_excerpt' => 'nullable|string',
             'page_content' => 'required|string',
+            'editor_mode' => 'sometimes|required|in:primary,visual,html',
+            'page_layout' => 'sometimes|required|in:default,full,canvas',
             'custom_css' => 'nullable|string',
             'custom_js' => 'nullable|string',
             'page_category' => 'nullable|integer',
@@ -276,7 +281,7 @@ class PageController extends Controller
         ]);
 
         // Convert is_menu checkbox to boolean
-        $validated['is_menu'] = $request->has('is_menu') ? true : false;
+        $validated['is_menu'] = $request->boolean('is_menu');
         
         // Set default menu_order if not provided
         if (!isset($validated['menu_order'])) {
@@ -312,11 +317,13 @@ class PageController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to update page: ' . ($response->json()['message'] ?? 'Unknown error'),
+                'errors' => $response->json('errors') ?? [],
             ], $response->status() >= 400 ? $response->status() : 422);
         }
 
         return redirect()->back()
             ->withInput()
+            ->withErrors($response->json('errors') ?? [])
             ->with('error', 'Failed to update page: ' . ($response->json()['message'] ?? 'Unknown error'));
     }
 

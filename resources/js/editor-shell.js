@@ -715,7 +715,7 @@ class TiptapPrimaryEditor {
     }
 
     async setContent(content) {
-        this.init(content);
+        await this.init(content);
         this.editor?.commands.setContent(String(content || ''), false);
         this.syncToolbar();
     }
@@ -957,13 +957,25 @@ class WebCuratorEditorShell {
         this.modeInput = root.querySelector('[data-editor-mode-input]');
         this.primaryToggle = root.querySelector('[data-switch-primary]');
         this.visualToggle = root.querySelector('[data-switch-visual]');
+        this.htmlToggle = root.querySelector('[data-switch-html]');
+        this.source = root.querySelector('[data-html-source]');
+        this.htmlEditor = this.source && {
+            getContent: () => this.codeEditor?.getValue() ?? this.source.value,
+            setContent: text => {
+                if (this.codeEditor) this.codeEditor.setValue(text);
+                else this.source.value = text;
+            },
+            focus: () => (this.codeEditor ?? this.source).focus(),
+        };
         this.panes = {
             primary: root.querySelector('[data-editor-pane="primary"]'),
             visual: root.querySelector('[data-editor-pane="visual"]'),
+            html: root.querySelector('[data-editor-pane="html"]'),
         };
         this.primaryEditorType = root.dataset.primaryEditor || 'tiptap';
         this.visualEditorType = root.dataset.visualEditor || 'none';
         this.activeMode = root.dataset.activeMode === 'visual' && this.visualEditorType !== 'none' ? 'visual' : 'primary';
+        if (this.source && root.dataset.activeMode === 'html') this.activeMode = 'html';
         this.allowFullscreen = root.dataset.allowFullscreen === 'true';
         this.isFullscreen = false;
         this.fullscreenToggle = root.querySelector('[data-editor-fullscreen-toggle]');
@@ -989,7 +1001,14 @@ class WebCuratorEditorShell {
     async init() {
         this.applyResponsiveCapabilities();
         this.applyModeState();
-        await this.primaryEditor.init(this.output?.value || '');
+        if (this.source) this.bindSource();
+        if (this.activeMode === 'html') {
+            this.source.value = this.output.value;
+            this.richContent = '';
+            this.enableSourceEditor();
+        } else if (this.activeMode === 'primary' || !this.source) {
+            await this.primaryEditor.init(this.output?.value || '');
+        }
 
         if (this.activeMode === 'visual' && this.visualEditor) {
             await this.waitForNextFrame();
@@ -1003,8 +1022,47 @@ class WebCuratorEditorShell {
     }
 
     bindModeSwitches() {
+        this.htmlToggle?.addEventListener('click', () => this.setMode('html'));
         this.primaryToggle?.addEventListener('click', () => this.setMode('primary'));
         this.visualToggle?.addEventListener('click', () => this.setMode('visual'));
+    }
+
+    async enableSourceEditor() {
+        if (this.codeEditor) return;
+        try {
+            const { mountSource } = await import('./editors/html-source');
+            if (!this.codeEditor && this.activeMode === 'html') {
+                this.codeEditor = mountSource(this.source, () => this.changed());
+            }
+        } catch (error) {
+            console.warn('HTML highlighting unavailable. Using plain text.', error);
+        }
+    }
+
+    bindSource() {
+        const fileInput = this.root.querySelector('[data-html-file]');
+        this.source.addEventListener('input', () => this.changed());
+        this.root.querySelector('[data-import-html]').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', async () => {
+            const file = fileInput.files[0];
+            fileInput.value = '';
+            if (!file) return;
+            if (file.size > 2 * 1024 * 1024 || !/\.html?$/i.test(file.name)) {
+                window.alert('Choose an .html or .htm file up to 2 MB.');
+                return;
+            }
+            try {
+                const text = await file.text();
+                if (!text.trim()) throw new Error();
+                if (this.activeMode !== 'html') return;
+                if (this.htmlEditor.getContent().trim() && !window.confirm('Replace the current HTML source with this file?')) return;
+                this.htmlEditor.setContent(text);
+                this.htmlEditor.focus();
+                this.changed();
+            } catch {
+                window.alert('Could not read this file. Choose a non-empty UTF-8 HTML document.');
+            }
+        });
     }
 
     bindFullscreenToggle() {
@@ -1039,13 +1097,19 @@ class WebCuratorEditorShell {
                 this.setFullscreen(false);
             }
 
-            if (this.activeMode === 'visual') {
+            if (this.activeMode === 'visual' && !this.source) {
                 this.activeMode = 'primary';
+                this.applyModeState();
             }
         }
     }
 
     applyModeState() {
+        this.panes.html?.classList.toggle('hidden', this.activeMode !== 'html');
+        this.htmlToggle?.classList.toggle('is-active', this.activeMode === 'html');
+        for (const button of [this.primaryToggle, this.visualToggle, this.htmlToggle]) {
+            button?.setAttribute('aria-pressed', String(button.hasAttribute('data-switch-' + this.activeMode)));
+        }
         this.panes.primary?.classList.toggle('hidden', this.activeMode !== 'primary');
         this.panes.visual?.classList.toggle('hidden', this.activeMode !== 'visual');
 
@@ -1092,11 +1156,22 @@ class WebCuratorEditorShell {
     }
 
     async setMode(mode) {
+        if (mode === this.activeMode) return;
+        if (mode === 'html' && this.source) {
+            this.richContent = this.getActiveEditor().getContent();
+            if (!this.hasSourceCopy) this.htmlEditor.setContent(this.richContent);
+            this.activeMode = mode;
+            this.applyModeState();
+            this.enableSourceEditor();
+            this.htmlEditor.focus();
+            this.changed();
+            return;
+        }
         if (mode !== 'visual' && mode !== 'primary') {
             return;
         }
 
-        if (mode === 'visual' && this.isMobileViewport()) {
+        if (mode === 'visual' && this.isMobileViewport() && !this.source) {
             return;
         }
 
@@ -1104,7 +1179,13 @@ class WebCuratorEditorShell {
             return;
         }
 
-        const currentContent = this.getActiveEditor()?.getContent() ?? this.output?.value ?? '';
+        // Never parse imported documents in a privileged editor. Keep separate working copies.
+        if (this.activeMode === 'html') {
+            const source = this.htmlEditor.getContent();
+            if (source.trim() && !window.confirm('Switch back to the rich editor? HTML source stays separate and will not be saved unless you switch back to HTML source.')) return;
+            this.hasSourceCopy = true;
+        }
+        const currentContent = this.activeMode === 'html' ? this.richContent : (this.getActiveEditor()?.getContent() ?? this.output?.value ?? '');
         if (this.output) {
             this.output.value = currentContent;
         }
@@ -1122,9 +1203,11 @@ class WebCuratorEditorShell {
             this.applyModeState();
         }
         this.getActiveEditor()?.focus();
+        if (this.source) this.changed();
     }
 
     getActiveEditor() {
+        if (this.activeMode === 'html') return this.htmlEditor;
         return this.activeMode === 'visual' ? this.visualEditor : this.primaryEditor;
     }
 
@@ -1147,6 +1230,10 @@ class WebCuratorEditorShell {
     }
 
     async prepareForSubmit() {
+        if (this.activeMode === 'html') {
+            this.syncOutputFromActive(true);
+            return;
+        }
         if (this.activeMode === 'visual' && this.visualEditor) {
             await this.visualEditor.init(this.output?.value || '');
         } else {

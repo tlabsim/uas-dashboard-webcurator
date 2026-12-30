@@ -327,6 +327,7 @@ class PostController extends Controller
 
         return back()
             ->withInput()
+            ->withErrors($response->json('errors') ?? [])
             ->with('error', 'Failed to create post: ' . ($response->json()['message'] ?? 'Unknown error'))
             ->with('categories', $categories)
             ->with('entities', $entities)
@@ -612,7 +613,7 @@ class PostController extends Controller
         }
 
         // Extract tagged entities
-        $newTaggedEntities = $validated['tagged_entities'] ?? [];
+        $newTaggedEntities = $validated['tagged_entities'] ?? null;
         unset($validated['tagged_entities']);
 
         $response = $this->buildMultipartApiRequest($request)
@@ -622,7 +623,9 @@ class PostController extends Controller
             ));
 
         if ($response->successful()) {
-            $tagSyncResult = $this->syncTaggedEntities($request, (int) $id, $newTaggedEntities);
+            $tagSyncResult = $newTaggedEntities === null
+                ? ['errors' => []]
+                : $this->syncTaggedEntities($request, (int) $id, $newTaggedEntities);
             $message = $request->has('quick_save')
                 ? 'Post saved successfully.'
                 : 'Post updated successfully.';
@@ -655,11 +658,13 @@ class PostController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to update post: ' . ($response->json()['message'] ?? 'Unknown error'),
+                'errors' => $response->json('errors') ?? [],
             ], 422);
         }
 
         return redirect()->back()
             ->withInput()
+            ->withErrors($response->json('errors') ?? [])
             ->with('error', 'Failed to update post: ' . ($response->json()['message'] ?? 'Unknown error'));
     }
 

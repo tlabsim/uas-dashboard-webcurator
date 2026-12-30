@@ -8,19 +8,22 @@
             ['label' => 'Posts', 'url' => route('dashboard.web_curator.posts.index')],
             ['label' => 'Add New'],
         ]" />
-        <h2 class="page-title">Create New Post</h2>
-        <p class="text-sm text-gray-600 mt-1">Create and publish news, notices, events, and announcements</p>
+        @include('web_curator::partials.editor-heading', [
+            'heading' => 'Create New Post',
+            'description' => 'Create and publish news, notices, events, and announcements',
+        ])
     </div>
 
     <form method="POST" action="{{ route('dashboard.web_curator.posts.store') }}" 
           enctype="multipart/form-data"
           data-web-curator-form
           data-enable-quick-save="true"
-          class="space-y-6"
+          class="wc-authoring space-y-6"
           x-data="postForm" x-init="init()" @submit.prevent="syncAndSubmit($event)">
         @csrf
+        @include('web_curator::partials.editor-toolbar', ['kind' => 'posts', 'recordId' => null])
 
-        <div class="card">
+        <div class="card" data-editor-group="content">
             <div class="card-header">
                 <h3 class="card-title">Basic Information</h3>
             </div>
@@ -37,6 +40,17 @@
                 @enderror
             </div>
 
+            <div class="mb-4">
+                <label class="label-base">Excerpt</label>
+                <textarea name="post_excerpt" rows="3"
+                          class="textarea-base"
+                          placeholder="Brief summary of the post...">{{ html_entity_decode(old('post_excerpt', '')) }}</textarea>
+                <!-- <p class="help-text">Short summary shown in post listings</p> -->
+            </div>
+        </div>
+
+        <div class="card" data-editor-group="classification">
+            <div class="card-header"><h3 class="card-title">Classification</h3></div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
                     <label class="label-base label-required">Category</label>
@@ -50,7 +64,7 @@
                             $categoriesData = [];
                         }
                     @endphp
-                    
+
                     <x-combo-box
                         :options="collect($categoriesData)->map(function($cat) {
                             $c = is_array($cat) ? (object)$cat : $cat;
@@ -62,7 +76,7 @@
                         required
                         x-on:select-change="selectedCategoryId = $event.detail.value; loadCategorySchema();"
                     />
-                    
+
                     @error('category_id')
                         <p class="error-text">{{ $message }}</p>
                     @enderror
@@ -75,26 +89,7 @@
                     </label>
                     <input type="text" name="author" value="{{ html_entity_decode(old('author', '')) }}"
                            placeholder="Author name"
-                           class="input-base">                   
-                </div>
-            </div>
-
-            <div
-                x-data="{ isFeatured: {{ old('is_featured') ? 'true' : 'false' }} }"
-                x-on:change="isFeatured = $event.target.checked"
-                class="mb-4 rounded-2xl p-4 border bg-transparent transition-colors duration-200"
-                :class="isFeatured ? 'border-emerald-600/50' : 'border-emerald-600/25'">
-                <div class="flex items-center justify-between gap-3">
-                    <label for="is_featured" class="flex-1 cursor-pointer">
-                        <span class="label-base mb-1 inline-flex items-center gap-2" style="color: var(--accent);">
-                            <svg class="h-5 w-5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M238.76 51.73A8 8 0 0 0 232 48H40a8 8 0 0 0-5.66 13.66L76.69 104l-42.35 42.34A8 8 0 0 0 40 160h133.62l-28.84 60.56a8 8 0 1 0 14.44 6.88l80-168a8 8 0 0 0-.46-7.71M181.23 144H59.31l34.35-34.34a8 8 0 0 0 0-11.32L59.31 64h160Z"/></svg>
-                            Feature this post
-                        </span>
-                        <p class="help-text text-emerald-700">Featured posts appear prominently on the homepage</p>
-                    </label>
-                    <input type="checkbox" name="is_featured" id="is_featured" value="1"
-                           {{ old('is_featured') ? 'checked' : '' }}
-                           class="toggle-switch">
+                           class="input-base">
                 </div>
             </div>
 
@@ -147,104 +142,10 @@
 
                 <!-- <p class="help-text">Type a tag and press Enter, Tab, or comma. Click a suggested tag to add or remove it.</p> -->
             </div>
-
-            <div class="mb-4">
-                <label class="label-base">Excerpt</label>
-                <textarea name="post_excerpt" rows="3"
-                          class="textarea-base"
-                          placeholder="Brief summary of the post...">{{ html_entity_decode(old('post_excerpt', '')) }}</textarea>
-                <!-- <p class="help-text">Short summary shown in post listings</p> -->
-            </div>
-
-            <div class="mb-4" x-data="featuredImageField(@js(old('featured_image_uri', '')))">
-                <label class="label-base">Featured Image</label>
-                
-                <div class="flex flex-wrap gap-3">
-                    <div class="flex w-full sm:w-auto grow h-10 items-stretch overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-                        <input type="text" 
-                                name="featured_image_uri" 
-                                x-model="imageUrl"
-                                @input="updatePreview($event.target.value)"
-                                placeholder="https://example.com/image.jpg"
-                                class="input-base h-10 flex-1 border-0 bg-transparent focus:border-transparent focus:ring-0 rounded-none">
-                        <button
-                            type="button"
-                            x-show="hasImageUrl"
-                            x-cloak
-                            @click="clearSelection()"
-                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center border-0 border-l border-[var(--border)] bg-[var(--surface)] px-0 text-[var(--text-soft)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--color-text-accent)]"
-                            aria-label="Clear featured image"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.3 5.71a.996.996 0 0 0-1.41 0L12 10.59L7.11 5.7A.996.996 0 1 0 5.7 7.11L10.59 12L5.7 16.89a.996.996 0 1 0 1.41 1.41L12 13.41l4.89 4.89a.996.996 0 1 0 1.41-1.41L13.41 12l4.89-4.89c.38-.38.38-1.02 0-1.4"/></svg>
-                        </button>
-                    </div>
-                    <button type="button" 
-                            @click="openFeaturedMediaPicker(false)"
-                            class="btn-base btn-secondary h-10 gap-2 grow sm:grow-0">                      
-                        <svg class="h-5 w-5" viewBox="0 0 512 512"><path d="M457.6 140.2l-82.5-4-4.8-53.8c-1-11.3-11.1-19.2-22.9-18.3L51.5 88.4c-11.8 1-20.3 10.5-19.4 21.7l21.2 235.8c1 11.3 11.2 19.2 22.9 18.3l15-1.2-2.4 45.8c-.6 12.6 9.2 22.8 22.4 23.5L441.3 448c13.2.6 24.1-8.6 24.8-21.2L480 163.5c.6-12.5-9.3-22.7-22.4-23.3zm-354.9 5.3l-7.1 134.8L78.1 305 62 127v-.5-.5c1-5 4.4-9 9.6-9.4l261-21.4c5.2-.4 9.7 3 10.5 7.9 0 .2.3.2.3.4 0 .1.3.2.3.4l2.7 30.8-219-10.5c-13.2-.4-24.1 8.8-24.7 21.3zm334 236.9l-84.8-99.5-37.4 34.3-69.2-80.8-122.7 130.7L133 168v-.4c1-5.4 6.2-9.3 11.9-9l291.2 14c5.8.3 10.3 4.7 10.4 10.2 0 .2.3.3.3.5l-10.1 199.1z" fill="currentColor"/><path d="M384 256c17.6 0 32-14.4 32-32s-14.3-32-32-32c-17.6 0-32 14.3-32 32s14.3 32 32 32z" fill="currentColor"/></svg>
-                        Library
-                    </button>
-                    <button type="button" 
-                            @click="openFeaturedMediaPicker(true)"
-                            class="btn-base btn-secondary h-10 gap-2 grow sm:grow-0">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"></path>
-                        </svg>
-                        <span>Upload</span>
-                    </button>
-                </div>
-
-                {{-- Live Preview --}}
-                <div x-show="imageUrl && imageUrl.trim() !== ''" class="mt-3">
-                    <div class="relative inline-block">
-                        <img :src="imageUrl" 
-                             alt="Featured image preview" 
-                             x-on:load="imageError = false"
-                             x-on:error="imageError = true"
-                             x-show="!imageError"
-                             class="max-w-xs max-h-48 rounded-xl object-cover"
-                             style="border: 1px solid var(--border-soft); box-shadow: var(--shadow);">
-                        <div x-show="imageError" class="max-w-xs rounded-xl border p-4 text-sm text-red-600"
-                             style="border-color: color-mix(in srgb, #dc2626 20%, var(--border-soft)); background: color-mix(in srgb, #dc2626 6%, var(--surface-raised));">
-                            <svg class="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                            </svg>
-                            Failed to load image. Check URL or base64 format.
-                        </div>
-                    </div>
-                </div>
-                
-                <p class="help-text">Supports external image URLs or media picked from your library.</p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div>
-                    <label class="label-base label-required">Status</label>
-                    <x-combo-box
-                        :options="[
-                            ['value' => 'Draft', 'label' => 'Draft'],
-                            ['value' => 'Published', 'label' => 'Published']
-                        ]"
-                        :value="old('post_status', 'Draft')"
-                        name="post_status"
-                        placeholder="Select status"
-                        required
-                        x-on:select-change="selectedPostStatus = $event.detail.value"
-                    />
-                </div>
-
-                <div x-show="isPublishedStatus" x-cloak>
-                    <label class="label-base">Published Date</label>
-                    <input type="datetime-local" name="published_at" value="{{ old('published_at') }}"
-                           :disabled="!isPublishedStatus"
-                           class="input-base">
-                    <p class="help-text">Leave empty for current time</p>
-                </div>
-            </div>
         </div>
 
         {{-- Dynamic Metadata Fields --}}
-        <div class="card" x-show="selectedCategoryId && categorySchema" x-cloak>
+        <div data-editor-group="classification" class="card" x-show="selectedCategoryId && categorySchema" x-cloak>
             <div class="card-header">
                 <h3 class="card-title">Category-Specific Information</h3>
                 <p class="text-sm text-gray-600 mt-1">Additional fields for <span x-text="categorySchema?.name"></span></p>
@@ -524,8 +425,81 @@
             </template>
         </div>
 
+        @include('web_curator::posts.partials.entity-tagging', [
+            'entities' => session('entities', $entities ?? []),
+            'initialSelectedEntities' => [],
+            'postId' => null,
+            'saveUrl' => null,
+            'editable' => false,
+        ])
+
+        <div class="card" data-editor-group="publishing">
+            <div class="card-header"><h3 class="card-title">Media</h3></div>
+            <div class="mb-4" x-data="featuredImageField(@js(old('featured_image_uri', '')))">
+                <label class="label-base">Featured Image</label>
+
+                <div class="flex flex-wrap gap-3">
+                    <div class="flex w-full sm:w-auto grow h-10 items-stretch overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                        <input type="text"
+                                name="featured_image_uri"
+                                x-model="imageUrl"
+                                @input="updatePreview($event.target.value)"
+                                placeholder="https://example.com/image.jpg"
+                                class="input-base h-10 flex-1 border-0 bg-transparent focus:border-transparent focus:ring-0 rounded-none">
+                        <button
+                            type="button"
+                            x-show="hasImageUrl"
+                            x-cloak
+                            @click="clearSelection()"
+                            class="inline-flex h-10 w-10 shrink-0 items-center justify-center border-0 border-l border-[var(--border)] bg-[var(--surface)] px-0 text-[var(--text-soft)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--color-text-accent)]"
+                            aria-label="Clear featured image"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.3 5.71a.996.996 0 0 0-1.41 0L12 10.59L7.11 5.7A.996.996 0 1 0 5.7 7.11L10.59 12L5.7 16.89a.996.996 0 1 0 1.41 1.41L12 13.41l4.89 4.89a.996.996 0 1 0 1.41-1.41L13.41 12l4.89-4.89c.38-.38.38-1.02 0-1.4"/></svg>
+                        </button>
+                    </div>
+                    <button type="button"
+                            @click="openFeaturedMediaPicker(false)"
+                            class="btn-base btn-secondary h-10 gap-2 grow sm:grow-0">
+                        <svg class="h-5 w-5" viewBox="0 0 512 512"><path d="M457.6 140.2l-82.5-4-4.8-53.8c-1-11.3-11.1-19.2-22.9-18.3L51.5 88.4c-11.8 1-20.3 10.5-19.4 21.7l21.2 235.8c1 11.3 11.2 19.2 22.9 18.3l15-1.2-2.4 45.8c-.6 12.6 9.2 22.8 22.4 23.5L441.3 448c13.2.6 24.1-8.6 24.8-21.2L480 163.5c.6-12.5-9.3-22.7-22.4-23.3zm-354.9 5.3l-7.1 134.8L78.1 305 62 127v-.5-.5c1-5 4.4-9 9.6-9.4l261-21.4c5.2-.4 9.7 3 10.5 7.9 0 .2.3.2.3.4 0 .1.3.2.3.4l2.7 30.8-219-10.5c-13.2-.4-24.1 8.8-24.7 21.3zm334 236.9l-84.8-99.5-37.4 34.3-69.2-80.8-122.7 130.7L133 168v-.4c1-5.4 6.2-9.3 11.9-9l291.2 14c5.8.3 10.3 4.7 10.4 10.2 0 .2.3.3.3.5l-10.1 199.1z" fill="currentColor"/><path d="M384 256c17.6 0 32-14.4 32-32s-14.3-32-32-32c-17.6 0-32 14.3-32 32s14.3 32 32 32z" fill="currentColor"/></svg>
+                        Library
+                    </button>
+                    <button type="button"
+                            @click="openFeaturedMediaPicker(true)"
+                            class="btn-base btn-secondary h-10 gap-2 grow sm:grow-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"></path>
+                        </svg>
+                        <span>Upload</span>
+                    </button>
+                </div>
+
+                {{-- Live Preview --}}
+                <div x-show="imageUrl && imageUrl.trim() !== ''" class="mt-3">
+                    <div class="relative inline-block">
+                        <img :src="imageUrl"
+                             alt="Featured image preview"
+                             x-on:load="imageError = false"
+                             x-on:error="imageError = true"
+                             x-show="!imageError"
+                             class="max-w-xs max-h-48 rounded-xl object-cover"
+                             style="border: 1px solid var(--border-soft); box-shadow: var(--shadow);">
+                        <div x-show="imageError" class="max-w-xs rounded-xl border p-4 text-sm text-red-600"
+                             style="border-color: color-mix(in srgb, #dc2626 20%, var(--border-soft)); background: color-mix(in srgb, #dc2626 6%, var(--surface-raised));">
+                            <svg class="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            Failed to load image. Check URL or base64 format.
+                        </div>
+                    </div>
+                </div>
+
+                <p class="help-text">Supports external image URLs or media picked from your library.</p>
+            </div>
+            <p x-show="!selectedCategoryId" class="help-text">Choose a category in Classification to add file attachments.</p>
+        </div>
+
         {{-- Attachments Section --}}
-        <div class="card" x-data="attachmentManager()" x-show="selectedCategoryId" x-cloak>
+        <div data-editor-group="publishing" class="card" x-data="attachmentManager()" x-show="selectedCategoryId" x-cloak>
             <div class="card-header flex items-center justify-between">
                 <div>
                     <h3 class="card-title">File Attachments</h3>
@@ -599,8 +573,55 @@
             </div>
         </div>
 
+        <div class="card" data-editor-group="publishing">
+            <div class="card-header"><h3 class="card-title">Publishing</h3></div>
+            <div
+                x-data="{ isFeatured: {{ old('is_featured') ? 'true' : 'false' }} }"
+                x-on:change="isFeatured = $event.target.checked"
+                class="mb-4 rounded-2xl p-4 border bg-transparent transition-colors duration-200"
+                :class="isFeatured ? 'border-emerald-600/50' : 'border-emerald-600/25'">
+                <div class="flex items-center justify-between gap-3">
+                    <label for="is_featured" class="flex-1 cursor-pointer">
+                        <span class="label-base mb-1 inline-flex items-center gap-2" style="color: var(--accent);">
+                            <svg class="h-5 w-5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M238.76 51.73A8 8 0 0 0 232 48H40a8 8 0 0 0-5.66 13.66L76.69 104l-42.35 42.34A8 8 0 0 0 40 160h133.62l-28.84 60.56a8 8 0 1 0 14.44 6.88l80-168a8 8 0 0 0-.46-7.71M181.23 144H59.31l34.35-34.34a8 8 0 0 0 0-11.32L59.31 64h160Z"/></svg>
+                            Feature this post
+                        </span>
+                        <p class="help-text text-emerald-700">Featured posts appear prominently on the homepage</p>
+                    </label>
+                    <input type="checkbox" name="is_featured" id="is_featured" value="1"
+                           {{ old('is_featured') ? 'checked' : '' }}
+                           class="toggle-switch">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="label-base label-required">Status</label>
+                    <x-combo-box
+                        :options="[
+                            ['value' => 'Draft', 'label' => 'Draft'],
+                            ['value' => 'Published', 'label' => 'Published']
+                        ]"
+                        :value="old('post_status', 'Draft')"
+                        name="post_status"
+                        placeholder="Select status"
+                        required
+                        x-on:select-change="selectedPostStatus = $event.detail.value"
+                    />
+                </div>
+
+                <div x-show="isPublishedStatus" x-cloak>
+                    <label class="label-base">Published Date</label>
+                    <input type="datetime-local" name="published_at" value="{{ old('published_at') }}"
+                           :disabled="!isPublishedStatus"
+                           class="input-base">
+                    <p class="help-text">Leave empty for current time</p>
+                </div>
+            </div>
+        </div>
+
         {{-- Content Editor Section --}}
-        <div class="card !p-0 overflow-hidden">
+        <div data-editor-group="content" class="card !p-0 overflow-hidden">
             @include('web_curator::partials.editor-shell', [
                 'shellId' => 'post-create-content',
                 'fieldName' => 'post_content',
@@ -617,31 +638,7 @@
             ])
         </div>
 
-        {{-- Action Buttons --}}
-        <div class="flex justify-end gap-3">
-            <a href="{{ route('dashboard.web_curator.posts.index') }}" 
-               class="btn-base btn-secondary"
-               :class="isSubmitting ? 'pointer-events-none opacity-60' : ''">
-                Cancel
-            </a>
-            <button type="submit" 
-                    class="btn-base btn-primary"
-                    :disabled="isSubmitting"
-                    :class="isSubmitting ? 'cursor-not-allowed opacity-70' : ''">
-                <span x-show="!isSubmitting">Create Post</span>
-                <span x-show="isSubmitting" x-cloak>Creating...</span>
-            </button>
-        </div>
-
     </form>
-
-    @include('web_curator::posts.partials.entity-tagging', [
-        'entities' => session('entities', $entities ?? []),
-        'initialSelectedEntities' => [],
-        'postId' => null,
-        'saveUrl' => null,
-        'editable' => false,
-    ])
 </div>
 
 @include('web_curator::partials.media-picker', [
@@ -770,6 +767,7 @@ document.addEventListener('alpine:init', () => {
         init() {
             this.selectedTags = [];
             (initialTags || []).forEach(tag => this.addTag(tag));
+            this.$watch('selectedTags', () => this.$dispatch('curator:changed'));
             this.currentCategoryId = String(window.postFormComponent?.selectedCategoryId || '');
             this._handleCategoryChanged = (event) => {
                 this.currentCategoryId = String(event.detail?.categoryId || '');
@@ -895,10 +893,12 @@ document.addEventListener('alpine:init', () => {
             // Validate required custom selects
             const requiredSelects = event.target.querySelectorAll('input[type="hidden"][required]');
             let hasErrors = false;
+            const invalidFields = [];
             let errorMessages = [];
             
             requiredSelects.forEach(input => {
                 if (!input.value || input.value.trim() === '') {
+                    invalidFields.push(input);
                     hasErrors = true;
                     // Find the parent custom select and highlight it
                     const selectContainer = input.closest('[x-data]');
@@ -932,6 +932,7 @@ document.addEventListener('alpine:init', () => {
                         // Highlight the field
                         const fieldInput = event.target.querySelector(`[name="metadata[${field.key}]"]`);
                         if (fieldInput) {
+                            invalidFields.push(fieldInput);
                             fieldInput.classList.add('border-red-500', 'ring-2', 'ring-red-200');
                             setTimeout(() => {
                                 fieldInput.classList.remove('border-red-500', 'ring-2', 'ring-red-200');
@@ -953,6 +954,7 @@ document.addEventListener('alpine:init', () => {
                         // Highlight the field
                         const fieldInput = event.target.querySelector(`[name="metadata[${field.key}]"]`);
                         if (fieldInput) {
+                            invalidFields.push(fieldInput);
                             fieldInput.classList.add('border-red-500', 'ring-2', 'ring-red-200');
                             setTimeout(() => {
                                 fieldInput.classList.remove('border-red-500', 'ring-2', 'ring-red-200');
@@ -970,11 +972,7 @@ document.addEventListener('alpine:init', () => {
                     
                 alert('Please fix the following errors:\n' + errorList);
                 
-                // Scroll to first error
-                const firstErrorField = event.target.querySelector('.border-red-500');
-                if (firstErrorField) {
-                    firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }
+                event.target.dispatchEvent(new CustomEvent('curator:invalid', { detail: invalidFields }));
                 return;
             }
 
@@ -982,6 +980,7 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 await window.WebCuratorEditors.prepareFormSubmission(event.target);
+                event.target.dispatchEvent(new Event('curator:submitting'));
                 event.target.submit();
             } catch (error) {
                 this.isSubmitting = false;
@@ -1043,6 +1042,7 @@ document.addEventListener('alpine:init', () => {
 
         removeFile(index) {
             this.files.splice(index, 1);
+            this.$dispatch('curator:changed');
             
             // Remove the corresponding hidden input
             if (this.fileInputs[index]) {

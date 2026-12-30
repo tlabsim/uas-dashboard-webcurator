@@ -154,9 +154,9 @@
                                class="toggle-switch">
                     </div>
                 </div>
-                <p class="flex items-center gap-2 text-sm font-thin text-emerald-600">
+                <p class="flex items-center gap-2 text-sm text-gray-600">
                     <svg width="20" height="20" viewBox="0 0 32 32"><path fill="currentColor" d="M16 13a1 1 0 0 1 1 1v9a1 1 0 1 1-2 0v-9a1 1 0 0 1 1-1m0-2a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3M2 16C2 8.268 8.268 2 16 2s14 6.268 14 14s-6.268 14-14 14S2 23.732 2 16M16 4C9.373 4 4 9.373 4 16s5.373 12 12 12s12-5.373 12-12S22.627 4 16 4"/></svg>
-                    This shows how your menu will appear on the entity website.
+                    Drag categories below to reorder links. A top-level page with the same label takes the place of an unchanged template link.
                 </p>
             </div>
             
@@ -300,6 +300,10 @@
                             </template>
 
                             {{-- Link icon --}}
+                            <template x-if="templateLinks[category.id]">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700"
+                                      title="Added by the website template. You can edit, reorder or hide this link.">Template</span>
+                            </template>
                             <template x-if="category.link_url">
                                 <i class="bi bi-link text-blue-600"></i>
                             </template>
@@ -528,6 +532,7 @@
         function menuManager() {
             return {
                 categories: @js($categories ?? []),
+                templateLinks: @js($template_links ?? []),
                 staticPages: @js($static_pages ?? []),
                 loading: false,
                 showPreview: false,
@@ -576,7 +581,7 @@
                     if (this.includeStaticPages && this.staticPages) {
                         this.staticPages.forEach(page => {
                             const pageItem = {
-                                text: page.menu_text || page.page_title,
+                                text: (page.menu_text || '').trim() || page.page_title,
                                 url: '/' + page.page_slug,
                                 type: 'static_page',
                                 menu_order: Number.isFinite(Number(page.menu_order)) ? Number(page.menu_order) : 999,
@@ -589,7 +594,7 @@
                                 let attachedToSubcategory = false;
 
                                 for (const item of items) {
-                                    const parentSubcategory = (item.submenu || []).find(sub => Number(sub.id) === Number(page.page_subcategory));
+                                    const parentSubcategory = (item.submenu || []).find(sub => sub.type === 'subcategory' && Number(sub.id) === Number(page.page_subcategory));
                                     if (parentSubcategory) {
                                         parentSubcategory.submenu = parentSubcategory.submenu || [];
                                         parentSubcategory.submenu.push(pageItem);
@@ -604,7 +609,7 @@
                             }
 
                             if (page.page_category) {
-                                const parentCategory = items.find(item => Number(item.id) === Number(page.page_category));
+                                const parentCategory = items.find(item => item.type === 'category' && Number(item.id) === Number(page.page_category));
 
                                 if (parentCategory) {
                                     parentCategory.submenu = parentCategory.submenu || [];
@@ -614,6 +619,15 @@
                             }
 
                             items.push(pageItem);
+                        });
+
+                        const pageLabels = new Set(items.filter(item => item.type === 'static_page')
+                            .map(item => item.text.toLowerCase()));
+                        items = items.filter(item => {
+                            const template = this.templateLinks[item.id];
+                            return item.type !== 'category' || !template || item.submenu.length
+                                || item.url !== template.url || item.text !== template.label
+                                || !pageLabels.has(item.text.toLowerCase());
                         });
                     }
 
@@ -651,6 +665,7 @@
                 
                 init() {
                     this.categories.forEach(category => {
+                        category.menu_text_overridden = !!category.menu_text && category.menu_text !== category.category_name;
                         category.showSubcategories = category.subcategories.length > 0;
                     });
                     // Save initial state to history
@@ -1215,11 +1230,11 @@
 
                     // Set menu_order
                     this.categories.forEach((category, catIndex) => {
-                        category.menu_order = catIndex + 1;
+                        category.menu_order = catIndex;
 
                         if (category.subcategories) {
                             category.subcategories.forEach((subcat, subIndex) => {
-                                subcat.menu_order = subIndex + 1;
+                                subcat.menu_order = subIndex;
                             });
                         }
                     });
@@ -1292,6 +1307,7 @@
 
                     const moved = this.categories.splice(fromIndex, 1)[0];
                     this.categories.splice(toIndex, 0, moved);
+                    this.categories.forEach((cat, i) => cat.menu_order = i);
                     this.dragCategoryIndex = null;
                     this.saveToHistory();
                 },
@@ -1305,7 +1321,9 @@
                     } = this.dragSubcategory;
 
                     const moved = fromCategory.subcategories.splice(subIndex, 1)[0];
+                    fromCategory.subcategories.forEach((sub, i) => sub.menu_order = i);
                     category.subcategories.splice(toIndex, 0, moved);
+                    category.subcategories.forEach((sub, i) => sub.menu_order = i);
 
                     this.dragSubcategory = null;
                     this.saveToHistory();

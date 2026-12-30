@@ -46,7 +46,7 @@
     $canEdit = (bool) $editable && !empty($saveUrl);
 @endphp
 
-<div class="card mt-6"
+<div class="card mt-6" data-editor-group="classification" data-independent-tags
      x-data="taggedEntityEditor({
         entities: @js($normalizedEntities),
         initialSelectedEntities: @js($normalizedInitialSelectedEntities),
@@ -170,11 +170,7 @@
 
     @if($saveUrl)
         <div class="mt-5 flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
-            <!-- <p class="text-sm text-slate-500">
-                This saves only the tagged entities for this post.
-            </p> -->
-
-            <form method="POST" action="{{ $saveUrl }}">
+            <p class="help-text">Save tagged entities separately from the post.</p>
                 <button type="button"
                         @click="saveTaggedEntities()"
                         :disabled="isSaving"
@@ -184,7 +180,6 @@
                     </svg>
                     <span x-text="isSaving ? 'Saving...' : 'Tag Selected Entities'"></span>
                 </button>
-            </form>
         </div>
     @endif
 </div>
