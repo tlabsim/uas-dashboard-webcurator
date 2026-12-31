@@ -43,6 +43,12 @@
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="truncate font-semibold text-gray-900">{{ $title }}</h3>
+                            @if(data_get($program, 'calendar_url') && !($status === 'Published' && !data_get($profile, 'is_visible')))
+                                <a class="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:underline" href="{{ $program['calendar_url'] }}" target="_blank" rel="noopener">
+                                    Academic calendar
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                                </a>
+                            @endif
                             @if(data_get($profile, 'is_featured'))
                                 <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Featured</span>
                             @endif

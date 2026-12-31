@@ -38,13 +38,17 @@ class ProgramController extends Controller
 
             session()->put("web_curator_entity_capabilities.{$context['entity_id']}.programs", $isAcademic);
 
-            $programs = collect($programs)->map(function (array $program) use ($profiles, $entitySlug) {
+            $hasCalendar = in_array(strtolower((string) data_get($entity, 'entity_type')), ['department', 'institute', 'school', 'academic department'], true);
+            $programs = collect($programs)->map(function (array $program) use ($profiles, $entitySlug, $hasCalendar) {
                 $profile = $profiles->get((int) data_get($program, 'id'));
                 $routeSlug = data_get($profile, 'slug') ?: data_get($program, 'program_code') ?: data_get($program, 'id');
 
                 return array_merge($program, [
                     'website_profile' => $profile,
                     'preview_url' => $this->programUrl($entitySlug, (string) $routeSlug),
+                    'calendar_url' => $entitySlug && $hasCalendar
+                        ? rtrim((string) config('web_curator.entity_web_base_url'), '/').'/'.rawurlencode($entitySlug).'/academic-calendar?program='.(int) $program['id']
+                        : null,
                 ]);
             })->values();
 
